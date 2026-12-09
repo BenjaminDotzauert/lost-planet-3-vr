@@ -1,4 +1,4 @@
-// Lost Planet 3 VR - installer (Windows GUI): installs and removes the mod in the Steam game folder.
+// Lost Planet 3 VR - installer (Windows GUI, English / German): installs and removes the mod in the Steam game folder.
 #include <windows.h>
 #include <bcrypt.h>
 #include <commctrl.h>
@@ -18,9 +18,13 @@ static const wchar_t* kBackup = L"d3d9.dll.lp3vr-backup";
 static const char* kOurMark = "LP3VR layer loaded";
 
 static std::wstring gGame;
-static HWND gWnd, gStatus, gPath, gInstall, gRemove, gStart, gRes, gResText; static HBRUSH gResBrush;
+static bool gEn = true;
+static const wchar_t* T(const wchar_t* de, const wchar_t* en) { return gEn ? en : de; }
+static void LoadLang() { wchar_t v[8] = {}; DWORD sz = sizeof v; if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\LP3VR", L"InstallerLanguage", RRF_RT_REG_SZ, nullptr, v, &sz) == ERROR_SUCCESS) gEn = _wcsicmp(v, L"de") != 0; }
+static void SaveLang() { HKEY k; if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\LP3VR", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS) { const wchar_t* v = gEn ? L"en" : L"de"; RegSetValueExW(k, L"InstallerLanguage", 0, REG_SZ, (const BYTE*)v, (DWORD)((wcslen(v) + 1) * sizeof(wchar_t))); RegCloseKey(k); } }
+static HWND gWnd, gStatus, gPath, gInstall, gRemove, gStart, gRes, gResText, gBrowse, gClose, gNote, gScheme2, gLogs, gLang; static HBRUSH gResBrush;
 static int ReadRes(const std::wstring& game) { int v = 0; if (FILE* f = _wfopen((game + L"\\Binaries\\Win32\\lp3vr-resolution.txt").c_str(), L"r")) { if (fscanf(f, "%d", &v) != 1) v = 0; fclose(f); } return v >= 80 && v <= 200 ? v : 120; }
-static void ShowRes(int v) { wchar_t b[64]; swprintf(b, 64, L"Auflösung: %d %%", v); SetWindowTextW(gResText, b); }
+static void ShowRes(int v) { wchar_t b[64]; swprintf(b, 64, T(L"Auflösung: %d %%", L"Resolution: %d %%"), v); SetWindowTextW(gResText, b); }
 
 static std::wstring Bin(const std::wstring& game) { return game + L"\\Binaries\\Win32\\"; }
 static bool Exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
@@ -117,25 +121,25 @@ static bool WriteRes(int id, const std::wstring& to, DWORD& err) {
   return ok;
 }
 static std::wstring ErrText(DWORD e) {
-  if (e == ERROR_ACCESS_DENIED) return L"Kein Schreibzugriff auf den Spielordner, oder Windows Defender hat eine Datei blockiert. Starte das Programm als Administrator und prüfe den Defender-Verlauf.";
-  if (e == ERROR_SHARING_VIOLATION) return L"Eine Datei ist gerade in Benutzung. Schließe das Spiel und versuche es noch einmal.";
-  return L"Windows-Fehler " + std::to_wstring(e) + L".";
+  if (e == ERROR_ACCESS_DENIED) return T(L"Kein Schreibzugriff auf den Spielordner, oder Windows Defender hat eine Datei blockiert. Starte das Programm als Administrator und prüfe den Defender-Verlauf.", L"No write access to the game folder, or Windows Defender blocked a file. Run the installer as administrator and check the Defender history.");
+  if (e == ERROR_SHARING_VIOLATION) return T(L"Eine Datei ist gerade in Benutzung. Schließe das Spiel und versuche es noch einmal.", L"A file is in use. Close the game and try again.");
+  return std::wstring(T(L"Windows-Fehler ", L"Windows error ")) + std::to_wstring(e) + L".";
 }
 static bool RemoveMod(const std::wstring& game, std::wstring& msg);
 static bool InstallMod(const std::wstring& game, std::wstring& msg) {
-  if (!IsGameDir(game)) { msg = L"Lost Planet 3 wurde in diesem Ordner nicht gefunden."; return false; }
-  if (GameRunning()) { msg = L"Bitte schließe zuerst das Spiel."; return false; }
+  if (!IsGameDir(game)) { msg = T(L"Lost Planet 3 wurde in diesem Ordner nicht gefunden.", L"Lost Planet 3 was not found in this folder."); return false; }
+  if (GameRunning()) { msg = T(L"Bitte schließe zuerst das Spiel.", L"Please close the game first."); return false; }
   std::wstring b = Bin(game), d3d = b + L"d3d9.dll", bak = b + kBackup;
-  if (Exists(d3d) && !IsOurLayer(d3d) && !Exists(bak) && !CopyFileW(d3d.c_str(), bak.c_str(), TRUE)) { msg = L"Eine vorhandene d3d9.dll konnte nicht gesichert werden. " + ErrText(GetLastError()); return false; }
+  if (Exists(d3d) && !IsOurLayer(d3d) && !Exists(bak) && !CopyFileW(d3d.c_str(), bak.c_str(), TRUE)) { msg = T(L"Eine vorhandene d3d9.dll konnte nicht gesichert werden. ", L"An existing d3d9.dll could not be backed up. ") + ErrText(GetLastError()); return false; }
   for (auto& m : kFiles) {
     DWORD err = 0;
     if (!WriteRes(m.res, b + m.name, err) || !SameAsRes(b + m.name, m.res)) {
-      msg = std::wstring(L"Die Datei ") + m.name + L" konnte nicht geschrieben werden. " + ErrText(err ? err : ERROR_ACCESS_DENIED);
+      msg = std::wstring(T(L"Die Datei ", L"The file ")) + m.name + T(L" konnte nicht geschrieben werden. ", L" could not be written. ") + ErrText(err ? err : ERROR_ACCESS_DENIED);
       std::wstring ignored; RemoveMod(game, ignored);
       return false;
     }
   }
-  msg = L"Die VR-Mod ist installiert. Starte die VR-Software deiner Brille (Virtual Desktop, Pimax Play oder SteamVR) und dann das Spiel wie gewohnt über Steam.";
+  msg = T(L"Die VR-Mod ist installiert. Starte die VR-Software deiner Brille (Virtual Desktop, Pimax Play oder SteamVR) und dann das Spiel wie gewohnt über Steam.", L"The VR mod is installed. Start your headset's VR software (Virtual Desktop, Pimax Play or SteamVR), then start the game through Steam as usual.");
   return true;
 }
 static void RestoreSettingsLeftOver() {
@@ -146,11 +150,11 @@ static void RestoreSettingsLeftOver() {
   for (auto& x : p) if (Exists(dat + x.saved) && CopyFileW((dat + x.saved).c_str(), (cfg + x.ini).c_str(), FALSE)) DeleteFileW((dat + x.saved).c_str());
 }
 static bool RemoveMod(const std::wstring& game, std::wstring& msg) {
-  if (!IsGameDir(game)) { msg = L"Lost Planet 3 wurde in diesem Ordner nicht gefunden."; return false; }
-  if (GameRunning()) { msg = L"Bitte schließe zuerst das Spiel."; return false; }
+  if (!IsGameDir(game)) { msg = T(L"Lost Planet 3 wurde in diesem Ordner nicht gefunden.", L"Lost Planet 3 was not found in this folder."); return false; }
+  if (GameRunning()) { msg = T(L"Bitte schließe zuerst das Spiel.", L"Please close the game first."); return false; }
   std::wstring b = Bin(game), d3d = b + L"d3d9.dll", bak = b + kBackup;
   bool ours = !Exists(d3d) || IsOurLayer(d3d);
-  if (!ours && !Exists(b + L"lp3vr-host.exe")) { msg = L"Die VR-Mod ist nicht installiert."; return false; }
+  if (!ours && !Exists(b + L"lp3vr-host.exe")) { msg = T(L"Die VR-Mod ist nicht installiert.", L"The VR mod is not installed."); return false; }
   bool ok = true; DWORD err = 0;
   auto del = [&](const std::wstring& p) { if (Exists(p) && !DeleteFileW(p.c_str())) { err = GetLastError(); ok = false; } };
   if (ours) del(d3d);
@@ -158,22 +162,22 @@ static bool RemoveMod(const std::wstring& game, std::wstring& msg) {
   DeleteFileW((b + L"lp3vr-resolution.txt").c_str()); DeleteFileW((b + L"lp3vr-texturepool.txt").c_str()); DeleteFileW((b + L"lp3vr-sharpen.txt").c_str());
   if (Exists(bak) && !Exists(d3d)) { if (!MoveFileW(bak.c_str(), d3d.c_str())) { err = GetLastError(); ok = false; } }
   RestoreSettingsLeftOver();
-  msg = ok ? L"Die VR-Mod ist entfernt. Das Spiel startet wieder normal." : L"Nicht alles konnte entfernt werden. " + ErrText(err);
+  msg = ok ? std::wstring(T(L"Die VR-Mod ist entfernt. Das Spiel startet wieder normal.", L"The VR mod is removed. The game starts normally again.")) : T(L"Nicht alles konnte entfernt werden. ", L"Not everything could be removed. ") + ErrText(err);
   return ok;
 }
 
 static std::vector<std::wstring> ForeignGraphicsFiles(const std::wstring& game) {
   std::vector<std::wstring> found; if (!IsGameDir(game)) return found;
   std::wstring b = Bin(game);
-  if (Exists(b + L"d3d9.dll") && !IsOurLayer(b + L"d3d9.dll")) found.push_back(L"d3d9.dll (wird gesichert und ist während VR aus)");
+  if (Exists(b + L"d3d9.dll") && !IsOurLayer(b + L"d3d9.dll")) found.push_back(T(L"d3d9.dll (wird gesichert und ist während VR aus)", L"d3d9.dll (backed up, off while VR is installed)"));
   static const wchar_t* const kOther[] = { L"dxgi.dll", L"d3d11.dll", L"d3d10.dll", L"d3d8.dll", L"opengl32.dll", L"dinput8.dll", L"ReShade.ini", L"dxvk.conf", L"d3d9.log", L"enbseries.ini" };
   for (auto n : kOther) if (Exists(b + n)) found.push_back(n);
-  if (Exists(b + L"reshade-shaders")) found.push_back(L"reshade-shaders (Ordner)");
+  if (Exists(b + L"reshade-shaders")) found.push_back(T(L"reshade-shaders (Ordner)", L"reshade-shaders (folder)"));
   return found;
 }
 static std::wstring ForeignText(const std::vector<std::wstring>& f) {
-  std::wstring t = L"Im Spielordner liegen Dateien anderer Grafik-Mods (etwa ReShade oder DXVK):\n"; for (auto& x : f) t += L"  • " + x + L"\n";
-  return t + L"\nSie können die VR-Darstellung stören. Am sichersten ist es, sie für VR zu entfernen.";
+  std::wstring t = T(L"Im Spielordner liegen Dateien anderer Grafik-Mods (etwa ReShade oder DXVK):\n", L"The game folder contains files of other graphics mods (such as ReShade or DXVK):\n"); for (auto& x : f) t += L"  • " + x + L"\n";
+  return t + T(L"\nSie können die VR-Darstellung stören. Am sichersten ist es, sie für VR zu entfernen.", L"\nThey can disturb the VR picture. It is safest to remove them for VR.");
 }
 
 static uint32_t Crc32(const char* p, size_t n) {
@@ -203,7 +207,7 @@ static bool WriteZip(const std::wstring& zip, const std::vector<std::pair<std::s
 }
 static bool CollectLogs(std::wstring& zipOut, std::wstring& msg) {
   wchar_t la[MAX_PATH], desk[MAX_PATH];
-  if (!GetEnvironmentVariableW(L"LOCALAPPDATA", la, MAX_PATH) || FAILED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desk))) { msg = L"Der Ordner für die Protokolle wurde nicht gefunden."; return false; }
+  if (!GetEnvironmentVariableW(L"LOCALAPPDATA", la, MAX_PATH) || FAILED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desk))) { msg = T(L"Der Ordner für die Protokolle wurde nicht gefunden.", L"The log folder was not found."); return false; }
   std::wstring dir = std::wstring(la) + L"\\LP3VR\\";
   std::vector<std::pair<std::string, std::vector<char>>> files;
   auto add = [&](const std::wstring& name) { std::vector<char> d; if (!ReadBytes(dir + name, d)) return; std::string a; for (wchar_t c : name) a += (c < 128 ? (char)c : '_'); files.push_back({ a, std::move(d) }); };
@@ -214,17 +218,17 @@ static bool CollectLogs(std::wstring& zipOut, std::wstring& msg) {
     info += "\r\nstate=" + std::to_string((int)GetState(gGame)) + "\r\n";
     for (auto& x : ForeignGraphicsFiles(gGame)) { info += "foreign="; for (wchar_t c : x) info += (c < 128 ? (char)c : '_'); info += "\r\n"; }
     files.push_back({ "installer-info.txt", std::vector<char>(info.begin(), info.end()) }); }
-  if (files.size() <= 1) { msg = L"Es gibt noch keine Protokolle. Starte das Spiel einmal mit der Mod, dann noch einmal versuchen."; return false; }
-  SYSTEMTIME st; GetLocalTime(&st); wchar_t name[96]; swprintf(name, 96, L"\\LP3VR-Protokolle-%04d%02d%02d-%02d%02d.zip", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
+  if (files.size() <= 1) { msg = T(L"Es gibt noch keine Protokolle. Starte das Spiel einmal mit der Mod, dann noch einmal versuchen.", L"There are no logs yet. Start the game once with the mod, then try again."); return false; }
+  SYSTEMTIME st; GetLocalTime(&st); wchar_t name[96]; swprintf(name, 96, T(L"\\LP3VR-Protokolle-%04d%02d%02d-%02d%02d.zip", L"\\LP3VR-Logs-%04d%02d%02d-%02d%02d.zip"), st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
   zipOut = std::wstring(desk) + name;
-  if (!WriteZip(zipOut, files)) { msg = L"Die Zip-Datei konnte nicht auf den Desktop geschrieben werden."; return false; }
-  msg = L"Die Protokolle liegen jetzt auf dem Desktop:\n" + zipOut.substr(zipOut.find_last_of(L'\\') + 1) + L"\n\nDiese Datei bitte mit der Fehlerbeschreibung schicken.";
+  if (!WriteZip(zipOut, files)) { msg = T(L"Die Zip-Datei konnte nicht auf den Desktop geschrieben werden.", L"The zip file could not be written to the desktop."); return false; }
+  msg = T(L"Die Protokolle liegen jetzt auf dem Desktop:\n", L"The logs are now on your desktop:\n") + zipOut.substr(zipOut.find_last_of(L'\\') + 1) + T(L"\n\nDiese Datei bitte mit der Fehlerbeschreibung schicken.", L"\n\nPlease send this file together with a description of the problem.");
   return true;
 }
 
 static Gdiplus::Bitmap* gScheme; static HWND gSchemeWnd;
 static Gdiplus::Bitmap* LoadScheme() {
-  HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(104), (LPCWSTR)RT_RCDATA); if (!r) return nullptr;
+  HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(gEn ? 105 : 104), (LPCWSTR)RT_RCDATA); if (!r) return nullptr;
   DWORD n = SizeofResource(nullptr, r); const void* d = LockResource(LoadResource(nullptr, r)); if (!d || !n) return nullptr;
   HGLOBAL hg = GlobalAlloc(GMEM_MOVEABLE, n); if (!hg) return nullptr; memcpy(GlobalLock(hg), d, n); GlobalUnlock(hg);
   IStream* s = nullptr; if (FAILED(CreateStreamOnHGlobal(hg, TRUE, &s))) { GlobalFree(hg); return nullptr; }
@@ -248,7 +252,7 @@ static LRESULT CALLBACK SchemeProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 static void ShowScheme() {
   if (gSchemeWnd) { SetForegroundWindow(gSchemeWnd); return; }
   if (!gScheme) gScheme = LoadScheme();
-  if (!gScheme) { MessageBoxW(gWnd, L"Das Bild mit der Steuerung konnte nicht geladen werden.", L"Lost Planet 3 VR", MB_ICONERROR); return; }
+  if (!gScheme) { MessageBoxW(gWnd, T(L"Das Bild mit der Steuerung konnte nicht geladen werden.", L"The controls picture could not be loaded."), L"Lost Planet 3 VR", MB_ICONERROR); return; }
   static bool reg; if (!reg) { reg = true; WNDCLASSW wc{}; wc.lpfnWndProc = SchemeProc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = L"LP3VRScheme"; wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW); RegisterClassW(&wc); }
   RECT work; SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
   double iw = gScheme->GetWidth(), ih = gScheme->GetHeight(), aw = (work.right - work.left) * 0.9, ah = (work.bottom - work.top) * 0.9;
@@ -256,7 +260,7 @@ static void ShowScheme() {
   DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX;
   RECT rc{ 0, 0, (LONG)(iw * k), (LONG)(ih * k) }; AdjustWindowRect(&rc, style, FALSE);
   int ww = rc.right - rc.left, wh = rc.bottom - rc.top;
-  gSchemeWnd = CreateWindowW(L"LP3VRScheme", L"Lost Planet 3 VR \u2013 Steuerung", style, work.left + ((work.right - work.left) - ww) / 2, work.top + ((work.bottom - work.top) - wh) / 2, ww, wh, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+  gSchemeWnd = CreateWindowW(L"LP3VRScheme", T(L"Lost Planet 3 VR \u2013 Steuerung", L"Lost Planet 3 VR \u2013 Controls"), style, work.left + ((work.right - work.left) - ww) / 2, work.top + ((work.bottom - work.top) - wh) / 2, ww, wh, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
   ShowWindow(gSchemeWnd, SW_SHOW);
 }
 
@@ -301,12 +305,12 @@ static void Refresh() {
   State s = GetState(gGame);
   const wchar_t* t = L"";
   switch (s) {
-    case NoGame: t = L"Lost Planet 3 wurde nicht gefunden. Wähle den Spielordner über „Ordner wählen“ aus."; break;
-    case NotInstalled: t = L"Status: nicht installiert. Das Spiel startet normal am Monitor."; break;
-    case Installed: t = L"Status: installiert. Das Spiel startet automatisch in VR."; break;
-    case OlderVersion: t = L"Status: eine andere Version der Mod ist installiert. „Installieren“ ersetzt sie."; break;
+    case NoGame: t = T(L"Lost Planet 3 wurde nicht gefunden. Wähle den Spielordner über „Ordner wählen“ aus.", L"Lost Planet 3 was not found. Choose the game folder with \u201cChoose folder\u201d."); break;
+    case NotInstalled: t = T(L"Status: nicht installiert. Das Spiel startet normal am Monitor.", L"Status: not installed. The game starts normally on the monitor."); break;
+    case Installed: t = T(L"Status: installiert. Das Spiel startet automatisch in VR.", L"Status: installed. The game starts in VR automatically."); break;
+    case OlderVersion: t = T(L"Status: eine andere Version der Mod ist installiert. „Installieren“ ersetzt sie.", L"Status: another version of the mod is installed. \u201cInstall\u201d replaces it."); break;
   }
-  std::wstring st = t; if (s != NoGame && !ForeignGraphicsFiles(gGame).empty()) st += L" Achtung: Dateien anderer Grafik-Mods im Spielordner.";
+  std::wstring st = t; if (s != NoGame && !ForeignGraphicsFiles(gGame).empty()) st += T(L" Achtung: Dateien anderer Grafik-Mods im Spielordner.", L" Note: files of other graphics mods in the game folder.");
   SetWindowTextW(gStatus, st.c_str());
   SetWindowTextW(gPath, gGame.c_str());
   EnableWindow(gInstall, s == NotInstalled || s == OlderVersion);
@@ -317,19 +321,31 @@ static void Refresh() {
 }
 static void Browse() {
   wchar_t name[MAX_PATH]; BROWSEINFOW bi{}; bi.hwndOwner = gWnd; bi.pszDisplayName = name;
-  bi.lpszTitle = L"Ordner von Lost Planet 3 wählen"; bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON;
+  bi.lpszTitle = T(L"Ordner von Lost Planet 3 wählen", L"Choose the Lost Planet 3 folder"); bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON;
   PIDLIST_ABSOLUTE id = SHBrowseForFolderW(&bi); if (!id) return;
   wchar_t path[MAX_PATH * 2]; bool got = SHGetPathFromIDListW(id, path); CoTaskMemFree(id);
   if (!got) return;
   if (IsGameDir(path)) { gGame = path; Refresh(); }
-  else MessageBoxW(gWnd, L"In diesem Ordner liegt Lost Planet 3 nicht. Gesucht wird Binaries\\Win32\\LostPlanetGame.exe.", L"Lost Planet 3 VR", MB_ICONWARNING);
+  else MessageBoxW(gWnd, T(L"In diesem Ordner liegt Lost Planet 3 nicht. Gesucht wird Binaries\\Win32\\LostPlanetGame.exe.", L"Lost Planet 3 is not in this folder. Looking for Binaries\\Win32\\LostPlanetGame.exe."), L"Lost Planet 3 VR", MB_ICONWARNING);
 }
-enum { ID_INSTALL = 1, ID_REMOVE, ID_START, ID_BROWSE, ID_CLOSE, ID_SCHEME, ID_LOGS };
+enum { ID_INSTALL = 1, ID_REMOVE, ID_START, ID_BROWSE, ID_CLOSE, ID_SCHEME, ID_LOGS, ID_LANG };
+static void ApplyLang() {
+  SetWindowTextW(gBrowse, T(L"Ordner wählen", L"Choose folder"));
+  SetWindowTextW(gInstall, T(L"Installieren", L"Install"));
+  SetWindowTextW(gRemove, T(L"Entfernen", L"Remove"));
+  SetWindowTextW(gStart, T(L"Spiel starten", L"Start game"));
+  SetWindowTextW(gClose, T(L"Schließen", L"Close"));
+  SetWindowTextW(gNote, T(L"Vor jedem Start die VR-Software der Brille starten. Spielstände und das Spiel selbst werden nicht verändert. Für Multiplayer die Mod vorher entfernen.", L"Start your headset's VR software before each start. Saves and the game itself are not changed. Remove the mod before playing multiplayer."));
+  SetWindowTextW(gScheme2, T(L"Steuerung anzeigen", L"Show controls"));
+  SetWindowTextW(gLogs, T(L"Protokolle sammeln", L"Collect logs"));
+  SetWindowTextW(gLang, gEn ? L"Deutsch" : L"English");
+  Refresh();
+}
 static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
   if (m == WM_COMMAND) {
     std::wstring msg;
     switch (LOWORD(w)) {
-      case ID_INSTALL: { auto foreign = ForeignGraphicsFiles(gGame); if (!foreign.empty() && MessageBoxW(h, (ForeignText(foreign) + L"\n\nTrotzdem installieren?").c_str(), L"Lost Planet 3 VR", MB_ICONWARNING | MB_YESNO) != IDYES) break;
+      case ID_INSTALL: { auto foreign = ForeignGraphicsFiles(gGame); if (!foreign.empty() && MessageBoxW(h, (ForeignText(foreign) + T(L"\n\nTrotzdem installieren?", L"\n\nInstall anyway?")).c_str(), L"Lost Planet 3 VR", MB_ICONWARNING | MB_YESNO) != IDYES) break;
         bool ok = InstallMod(gGame, msg); Refresh(); MessageBoxW(h, msg.c_str(), L"Lost Planet 3 VR", ok ? MB_ICONINFORMATION : MB_ICONERROR); break; }
       case ID_REMOVE: { bool ok = RemoveMod(gGame, msg); Refresh(); MessageBoxW(h, msg.c_str(), L"Lost Planet 3 VR", ok ? MB_ICONINFORMATION : MB_ICONERROR); break; }
       case ID_START: ShellExecuteW(h, L"open", L"steam://rungameid/226720", nullptr, nullptr, SW_SHOWNORMAL); break;
@@ -338,6 +354,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       case ID_LOGS: { std::wstring zip; bool ok = CollectLogs(zip, msg); MessageBoxW(h, msg.c_str(), L"Lost Planet 3 VR", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
         if (ok) { std::wstring arg = L"/select,\"" + zip + L"\""; ShellExecuteW(h, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL); } break; }
       case ID_CLOSE: DestroyWindow(h); break;
+      case ID_LANG: gEn = !gEn; SaveLang(); if (gSchemeWnd) DestroyWindow(gSchemeWnd); delete gScheme; gScheme = nullptr; ApplyLang(); break;
     }
     return 0;
   }
@@ -359,6 +376,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
   gGame = FindGame();
+  LoadLang();
   { int argc = 0; LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc); cmd = (argv && argc > 1) ? argv[1] : nullptr; }
   if (cmd && *cmd) {
     std::wstring msg;
@@ -384,21 +402,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
     if (gBg && !wcscmp(cls, L"EDIT")) st &= ~(DWORD)WS_BORDER;
     HWND c = CreateWindowW(cls, text, WS_CHILD | WS_VISIBLE | st, S(x), S(y), S(w), S(h), gWnd, (HMENU)(INT_PTR)id, inst, nullptr);
     SendMessageW(c, WM_SETFONT, (WPARAM)f, TRUE); return c; };
-  Make(L"STATIC", L"Lost Planet 3 VR", 0, 20, 16, 520, 28, 0, bold);
+  Make(L"STATIC", L"Lost Planet 3 VR", 0, 20, 16, 400, 28, 0, bold);
+  gLang = Make(L"BUTTON", L"", WS_TABSTOP, 440, 14, 100, 28, ID_LANG, font);
   gStatus = Make(L"STATIC", L"", 0, 20, 50, 520, 42, 0, font);
   gPath = Make(L"EDIT", L"", WS_BORDER | ES_READONLY | ES_AUTOHSCROLL, 20, 98, 400, 26, 0, font);
-  Make(L"BUTTON", L"Ordner wählen", WS_TABSTOP, 428, 97, 112, 28, ID_BROWSE, font);
-  gInstall = Make(L"BUTTON", L"Installieren", WS_TABSTOP | BS_DEFPUSHBUTTON, 20, 140, 124, 34, ID_INSTALL, font);
-  gRemove = Make(L"BUTTON", L"Entfernen", WS_TABSTOP, 152, 140, 124, 34, ID_REMOVE, font);
-  gStart = Make(L"BUTTON", L"Spiel starten", WS_TABSTOP, 284, 140, 124, 34, ID_START, font);
-  Make(L"BUTTON", L"Schließen", WS_TABSTOP, 416, 140, 124, 34, ID_CLOSE, font);
-  Make(L"STATIC", L"Vor jedem Start die VR-Software der Brille starten. Spielstände und das Spiel selbst werden nicht verändert. Für Multiplayer die Mod vorher entfernen.", 0, 20, 190, 520, 44, 0, font);
-  Make(L"BUTTON", L"Steuerung anzeigen", WS_TABSTOP, 20, 244, 180, 34, ID_SCHEME, font);
-  Make(L"BUTTON", L"Protokolle sammeln", WS_TABSTOP, 208, 244, 180, 34, ID_LOGS, font);
+  gBrowse = Make(L"BUTTON", L"", WS_TABSTOP, 428, 97, 112, 28, ID_BROWSE, font);
+  gInstall = Make(L"BUTTON", L"", WS_TABSTOP | BS_DEFPUSHBUTTON, 20, 140, 124, 34, ID_INSTALL, font);
+  gRemove = Make(L"BUTTON", L"", WS_TABSTOP, 152, 140, 124, 34, ID_REMOVE, font);
+  gStart = Make(L"BUTTON", L"", WS_TABSTOP, 284, 140, 124, 34, ID_START, font);
+  gClose = Make(L"BUTTON", L"", WS_TABSTOP, 416, 140, 124, 34, ID_CLOSE, font);
+  gNote = Make(L"STATIC", L"", 0, 20, 190, 520, 44, 0, font);
+  gScheme2 = Make(L"BUTTON", L"", WS_TABSTOP, 20, 244, 180, 34, ID_SCHEME, font);
+  gLogs = Make(L"BUTTON", L"", WS_TABSTOP, 208, 244, 180, 34, ID_LOGS, font);
   gResText = Make(L"STATIC", L"", 0, 20, 296, 150, 26, 0, font);
   gRes = Make(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_AUTOTICKS | TBS_BOTTOM, 170, 292, 370, 32, 0, font);
   SendMessageW(gRes, TBM_SETRANGE, TRUE, MAKELPARAM(100, 150)); SendMessageW(gRes, TBM_SETTICFREQ, 5, 0); SendMessageW(gRes, TBM_SETLINESIZE, 0, 5); SendMessageW(gRes, TBM_SETPAGESIZE, 0, 5);
-  Refresh();
+  ApplyLang();
   ShowWindow(gWnd, show);
   MSG msg; while (GetMessageW(&msg, nullptr, 0, 0)) { if (!IsDialogMessageW(gWnd, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); } }
   return 0;

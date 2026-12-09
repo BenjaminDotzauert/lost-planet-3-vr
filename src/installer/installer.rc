@@ -2,7 +2,8 @@
 101 RCDATA "../../build/d3d9.dll"
 102 RCDATA "../../build/lp3vr-host.exe"
 103 RCDATA "../../build/openxr_loader.dll"
-104 RCDATA "controls.png"
+104 RCDATA "controls-de.png"
+105 RCDATA "controls-en.png"
 1 24 "installer.manifest"
 1 VERSIONINFO
 FILEVERSION 0,9,0,0
