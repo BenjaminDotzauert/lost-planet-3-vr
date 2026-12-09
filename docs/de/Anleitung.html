@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost Planet 3 VR – Anleitung</title>
+<style>
+  :root { --bg: #0b1218; --card: #121c25; --text: #e6eef3; --muted: #9fb2bf; --accent: #2fc4d4; --warn: #f0a640; --line: #22323f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  h2 { font-size: 20px; color: var(--accent); margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 17px; margin: 18px 0 6px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px 14px; margin-bottom: 18px; }
+  .warn { border-color: var(--warn); }
+  .warn b.t { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  td, th { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; width: 36%; }
+  ol, ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+  code { background: #0d161d; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 14px; }
+  img { width: 100%; height: auto; border-radius: 8px; display: block; margin: 10px 0; }
+  nav a { color: var(--accent); margin-right: 14px; text-decoration: none; }
+  .note { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Lost Planet 3 VR</h1>
+<p class="sub">Inoffizielle VR-Mod für Lost Planet 3 (Steam). Sitzend gespielt, mit Motion-Controllern. Das Spiel muss man selbst besitzen. Die Mod enthält keine Inhalte des Spiels. <b>Eine Mod für alle Brillen:</b> Sie erkennt die Brille beim Start und stellt Sichtfeld und Controller selbst ein. <b>Version 0.9:</b> beide Augen aus demselben Spielmoment, echtes 3D ohne Doppelbilder.</p>
+<nav><a href="#quest">Meta Quest 3</a><a href="#crystal">Pimax Crystal Super</a><a href="#dreamair">Pimax Dream Air</a></nav>
+
+<h2>Was man braucht</h2>
+<section>
+<table>
+<tr><th>Spiel</th><td>Lost Planet 3, das Originalspiel wird benötigt. Getestet wurde nur die Steam-Version (App 226720).</td></tr>
+<tr><th>Brille</th><td>Meta Quest 3 über Virtual Desktop (getestet). Pimax Crystal Super und Pimax Dream Air über Pimax Play (vorbereitet, noch nicht auf der Brille getestet).</td></tr>
+<tr><th>VR-Software</th><td>Virtual Desktop bzw. Pimax Play muss laufen und die Brille verbunden sein, bevor das Spiel startet. SteamVR als OpenXR-Laufzeit geht auch.</td></tr>
+<tr><th>Spielhaltung</th><td>Sitzend</td></tr>
+<tr><th>PC</th><td>Windows 10 oder 11 und eine starke Grafikkarte. Weil die Mod jedes Bild für beide Augen getrennt zeichnet, braucht sie etwa die doppelte Grafikleistung des normalen Spiels.</td></tr>
+<tr><th>Steam-Startoptionen</th><td>leer lassen (kein <code>-onethread</code>), dann nutzt das Spiel mehrere Prozessorkerne</td></tr>
+</table>
+</section>
+
+<h2>Installieren</h2>
+<section>
+<ol>
+<li>Das Spiel schließen.</li>
+<li><code>LP3VR-Installer.exe</code> starten. Der Installer findet das Spiel über Steam selbst. Falls nicht: <b>Ordner wählen</b> und den Spielordner von Lost Planet 3 auswählen.</li>
+<li><b>Installieren</b> klicken.</li>
+<li>VR-Software starten, Brille verbinden, dann das Spiel über Steam starten oder im Installer <b>Spiel starten</b>.</li>
+</ol>
+<p><b>Entfernen:</b> Spiel schließen, Installer starten, <b>Entfernen</b>. Danach startet das Spiel wieder normal am Monitor. Für den Multiplayer die Mod vorher entfernen.</p>
+<p class="note">Kopiert werden nur drei Dateien nach <code>Binaries\Win32</code>: <code>d3d9.dll</code>, <code>lp3vr-host.exe</code>, <code>openxr_loader.dll</code>. Eine vorhandene fremde <code>d3d9.dll</code> wird gesichert und beim Entfernen zurückgelegt. Liegen ReShade, DXVK oder ähnliche Grafik-Mods im Spielordner, warnt der Installer; für VR am besten entfernen. Windows Defender kann neue Dateien blockieren; dann den Installer als Administrator starten.</p>
+</section>
+
+<h2>Einstellungen je Brille</h2>
+<section id="quest">
+<h3>Meta Quest 3 (Virtual Desktop) – getestet</h3>
+<table>
+<tr><th>Virtual Desktop: Qualität</th><td>Medium. Das spart der Grafikkarte Arbeit beim Kodieren; das Spielbild bleibt trotzdem gleich groß (siehe unten).</td></tr>
+<tr><th>Virtual Desktop: Sichtfeld</th><td>75 % horizontal, 75 % vertikal</td></tr>
+<tr><th>Quest 3: Renderauflösung</th><td>100 %</td></tr>
+<tr><th>Bildrate</th><td><b>72 Hz</b>, SSW aus. Bei 90 Hz schaffen viele Grafikkarten den Zwei-Augen-Modus nicht; mit SSW wackelt das Bild leicht.</td></tr>
+<tr><th>Spielauflösung</th><td>Einstellbar im Installer mit dem Regler „Auflösung“ (100 bis 150 %, gilt ab dem nächsten Spielstart). Getestet: 125 %. Ohne Einstellung 120 %.</td></tr>
+</table>
+</section>
+<section id="crystal" class="warn">
+<h3>Pimax Crystal Super (Pimax Play) – <b class="t">noch nicht getestet</b></h3>
+<table>
+<tr><th>Bildrate</th><td>Die kleinste angebotene (72 Hz, falls vorhanden, sonst 90 Hz). Jede Bildrate muss die Grafikkarte zweimal pro Bild zeichnen.</td></tr>
+<tr><th>Sichtfeld (FOV)</th><td>Zum Start Normal oder kleiner. Ein sehr großes Sichtfeld macht das Bild unschärfer und kostet Leistung.</td></tr>
+<tr><th>Parallele Projektion</th><td>Ein (falls angeboten). Wenn das Bild doppelt oder verdreht wirkt, zuerst diese Einstellung prüfen.</td></tr>
+<tr><th>Renderqualität</th><td>100 % oder darunter. Die Schärfe des Spielbilds stellt man über <code>lp3vr-resolution.txt</code> ein (bei der hohen Auflösung der Crystal Super eher 135 bis 150, wenn die Grafikkarte es schafft).</td></tr>
+<tr><th>Bewegungsglättung</th><td>Aus. Das leichte Wackeln der Zwischenbilder stört in diesem Modus.</td></tr>
+</table>
+</section>
+<section id="dreamair" class="warn">
+<h3>Pimax Dream Air / Dream Air SE (Pimax Play) – <b class="t">noch nicht getestet</b></h3>
+<table>
+<tr><th>Bildrate</th><td><b>72 Hz</b>. 90 Hz nur mit sehr starker Grafikkarte: im Zwei-Augen-Modus wird jedes Bild zweimal gezeichnet.</td></tr>
+<tr><th>Sichtfeld (FOV)</th><td>Normal (etwa 102 bis 110° waagerecht). Kleiner macht das Bild etwas schärfer.</td></tr>
+<tr><th>Parallele Projektion</th><td>Ein (falls angeboten)</td></tr>
+<tr><th>Renderqualität</th><td>100 % oder etwas darunter. Die Schärfe des Spielbilds über <code>lp3vr-resolution.txt</code> (bei der Dream Air eher 135 bis 150, wenn die Grafikkarte es schafft).</td></tr>
+<tr><th>Bewegungsglättung</th><td>Aus</td></tr>
+<tr><th>Foveated Rendering (DFR / FFR)</th><td>Aus</td></tr>
+<tr><th>Helligkeit</th><td>Normal lassen; wenn dunkle Höhlen zu dunkel wirken, in Pimax Play etwas anheben, nicht im Spiel.</td></tr>
+</table>
+</section>
+
+<h2>Was die Mod selbst einstellt</h2>
+<section>
+<p>Beim Start setzt die Mod die Spieleinstellungen für VR und stellt die alten beim Beenden wieder her. Im Spielmenü muss nichts verstellt werden.</p>
+<table>
+<tr><th>Darstellung</th><td><b>Beide Augen pro Spielschritt:</b> Das Spiel zeichnet für jeden Moment erst das linke, dann das rechte Auge. Waffe und Welt bleiben beim Drehen und Seitwärtsgehen eins. Immer 3D, nichts umzuschalten.</td></tr>
+<tr><th>Bildgröße</th><td>120 % von 1440 Zeilen (1728 Zeilen), unabhängig von der Qualitätsstufe der VR-Software; änderbar mit <code>lp3vr-resolution.txt</code>. Mit AMD FSR 1 auf die Brille vergrößert.</td></tr>
+<tr><th>Kantenglättung</th><td>4x MSAA</td></tr>
+<tr><th>Schärfe</th><td>1,0</td></tr>
+<tr><th>Texturen</th><td>Umgebung in voller Detailstufe, 2000 MB Texturspeicher (änderbar mit <code>lp3vr-texturepool.txt</code>)</td></tr>
+<tr><th>Aus für VR</th><td>Bewegungsunschärfe, Radial-Unschärfe, Linsenreflexe, VSync, Kamerawackeln (Erdbeben, Explosionen) in der Kopfansicht</td></tr>
+<tr><th>Augenhöhe</th><td>Fest eingestellt, passt zur Spielfigur. Bei Stufen und Kabeln gleitet die Sicht weich nach (etwa 0,1 s).</td></tr>
+<tr><th>Prozessor</th><td>Mehrere Kerne: Spiellogik und Zeichnen laufen getrennt</td></tr>
+</table>
+</section>
+
+<h2>Steuerung</h2>
+<section>
+<img src="Steuerung.png" alt="Belegung der Controller">
+<p>Die Controller der Quest 3, der Crystal Super und der Dream Air haben dieselben Tasten wie im Bild; die Belegung ist gleich.</p>
+<p><b>Mit Valve-Index-Controllern</b> (Pimax mit Lighthouse) gilt, weil links keine X- und Y-Taste vorhanden ist:</p>
+<table>
+<tr><th>Links A</th><td>wie X (Nachladen)</td></tr>
+<tr><th>Links B</th><td>wie Y (Waffe wechseln)</td></tr>
+<tr><th>Linkes Trackpad fest drücken</th><td>wie die Menütaste (kurz Pause, lang Karte)</td></tr>
+</table>
+<ul>
+<li><b>Waffe:</b> Sie folgt dem rechten Controller. Die linke Hand greift sie, wenn man sie näher als etwa 10 cm heranführt. Die Haltung ist auf die Quest-Controller abgestimmt.</li>
+<li><b>Linker Trigger zu Fuß:</b> Zielen mit 1,5-facher Vergrößerung rund um das Fadenkreuz.</li>
+<li><b>Fadenkreuz:</b> Sechseck mit Punkt, darunter ein Balken für das Magazin. Türkis, orange ab einem Fünftel, rot blinkend bei leerem Magazin.</li>
+<li><b>Optionen im Spiel:</b> <b>DREHEN IN SCHRITTEN</b> (30°, 45° oder aus; im Mech immer fließend) und <b>BILDRATE</b> (erscheint nur, wenn die VR-Software das Umschalten erlaubt).</li>
+<li><b>Kämpfe gegen Monster und die Szene auf der Brücke:</b> A gedrückt halten genügt. Beim Messer hilft eine leichte Zielhilfe zum Schwachpunkt.</li>
+<li><b>Sicht neu zentrieren:</b> beide Sticks klicken.</li>
+<li><b>Leinwand von Hand:</b> beide Sticks 3 Sekunden gedrückt halten schaltet die Leinwand ein und wieder aus. Solange sie an ist, steht oben ein Hinweis. (Im Steuerungsbild steht noch 1,5 Sekunden.)</li>
+<li><b>Elektroschock im Mech:</b> Hängt die Winde (linker Griff) an einem Gegner, den linken Stick klicken.</li>
+<li><b>Immer 3D:</b> Die früheren Umschalter (linker Stick mit B für 2D, linker Stick mit A) gibt es nicht mehr. Die Mod läuft fest im Zwei-Augen-Modus.</li>
+<li><b>Deckung (A an einer Kiste):</b> Die Waffe bleibt in der Hand, auch wenn das Spiel sie in Deckung woanders zeichnen will.</li>
+<li><b>Flackernde Lampen:</b> werden in 3D ruhig gestellt oder ausgeschaltet, weil sie in VR in beiden Augen verschieden aussehen würden.</li>
+<li><b>Leinwand:</b> Filme, Szenen mit eigener Kamera, Menüs, Ein- und Aussteigen in den Mech, Reparaturen und das Laufen an Wänden entlang laufen auf einer großen Leinwand. Danach geht es automatisch zurück in die VR-Sicht. Auf der Leinwand klickt man mit dem rechten Trigger (Laser), zum Beispiel auf „Überspringen“.</li>
+</ul>
+</section>
+
+<h2>Spielstände</h2>
+<section>
+<p>Im Pausenmenü gibt es den Punkt <b>SPIELSTÄNDE</b>: beliebig viele Spielstände mit Datum, Uhrzeit, Ort, Spielzeit und kleinem Bild; neu speichern, laden, überschreiben und löschen. Sie liegen in <code>%LOCALAPPDATA%\LP3VR\saves</code>. Die normalen Spielstände des Spiels bleiben unverändert.</p>
+</section>
+
+<h2>Wenn etwas nicht klappt</h2>
+<section>
+<ul>
+<li><b>Spiel startet am Monitor statt in VR:</b> Die VR-Software war beim Start nicht verbunden oder eine andere OpenXR-Laufzeit ist aktiv. Ist die Brille nur etwas spät, wartet die Mod bis zu 2 Minuten auf sie.</li>
+<li><b>Bild weich oder zu langsam (Pimax):</b> War die Brille beim Spielstart nicht bereit, Spiel einmal beenden und neu starten. In <code>lp3vr-host.log</code> steht die erkannte Brille (Zeile <code>headset profile</code>).</li>
+<li><b>Bild doppelt oder schräg (Pimax):</b> Parallele Projektion in Pimax Play einschalten.</li>
+<li><b>Bild hängt oder Sicht schief:</b> beide Sticks klicken.</li>
+<li><b>Tasten reagieren nicht:</b> Im Protokoll steht, welche Controller die Brille meldet (Zeile <code>controller left / right</code>).</li>
+<li><b>Ruckeln beim Ein- und Aussteigen in den Mech:</b> kommt vom Spiel selbst und lässt sich von der Mod nicht beheben.</li>
+<li><b>Ruckeln in schweren Szenen (z. B. Hangar):</b> Die Grafikkarte schafft dort nicht alle Bilder. Abhilfe: in der VR-Software eine Qualitätsstufe niedriger stellen und/oder <code>lp3vr-resolution.txt</code> mit einer kleineren Zahl anlegen (z. B. 115). Die Spieleinstellungen MSAA, Schatten und Effekte zu senken bringt dagegen fast nichts (gemessen).</li>
+<li><b>Ziel ohne Hinweis:</b> Manche Stellen haben eine Wegmarke ohne Tastenhinweis; dort muss man meist etwas zerstören (draufschießen). Der gelbe Ring in der Mitte der Sicht ist das Fadenkreuz der Mod.</li>
+<li><b>Protokolle zum Schicken:</b> im Installer auf <b>Protokolle sammeln</b> klicken; er legt eine Zip-Datei mit allen Protokollen auf den Desktop.</li>
+</ul>
+</section>
+
+<p class="note">Lost Planet 3 VR ist eine inoffizielle Mod und steht in keiner Verbindung zu Capcom, Meta oder Pimax. Lizenzen der verwendeten Fremdteile: siehe <code>CREDITS.md</code>. Das Hintergrundbild im Installer wird beim Start aus dem eigenen Steam-Bibliothekscache gelesen und ist nicht im Paket enthalten.</p>
+</main>
+</body>
+</html>

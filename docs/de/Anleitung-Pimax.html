@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost Planet 3 VR – Pimax Crystal Super</title>
+<style>
+  :root { --bg: #0b1218; --card: #121c25; --text: #e6eef3; --muted: #9fb2bf; --accent: #2fc4d4; --warn: #f0a640; --line: #22323f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  h2 { font-size: 20px; color: var(--accent); margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px 14px; margin-bottom: 18px; }
+  .warn { border-color: var(--warn); }
+  .warn b.t { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  td, th { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; width: 36%; }
+  ol, ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+  code { background: #0d161d; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 14px; }
+  img { width: 100%; height: auto; border-radius: 8px; display: block; margin: 10px 0; }
+  .note { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Lost Planet 3 VR – Pimax Crystal Super</h1>
+<p class="sub">Inoffizielle VR-Mod für Lost Planet 3 (Steam). Sitzend gespielt, mit Motion-Controllern. Das Spiel muss man selbst besitzen. Die Mod enthält keine Inhalte des Spiels.</p>
+
+<section class="warn">
+<p><b class="t">Noch nicht auf einer Pimax getestet.</b> Entwickelt und getestet wurde die Mod mit einer Meta Quest 3. Für die Pimax Crystal Super ist sie vorbereitet: Pimax- bzw. Touch-Controller und Valve-Index-Controller werden erkannt, und die sehr hohe Auflösung wird begrenzt. Ausprobiert auf der Brille wurde das aber noch nicht. Wenn etwas nicht passt, bitte die beiden Protokolldateien schicken (siehe unten).</p>
+</section>
+
+<h2>Was man braucht</h2>
+<section>
+<table>
+<tr><th>Spiel</th><td>Lost Planet 3 auf Steam (App 226720)</td></tr>
+<tr><th>Headset</th><td>Pimax Crystal Super</td></tr>
+<tr><th>Software</th><td>Pimax Play, gestartet und verbunden, bevor das Spiel startet</td></tr>
+<tr><th>OpenXR</th><td>Die OpenXR-Laufzeit von Pimax Play als aktive Laufzeit. SteamVR als Laufzeit geht auch.</td></tr>
+<tr><th>Controller</th><td>Pimax-Controller (Belegung wie im Bild) oder Valve-Index-Controller (siehe unten)</td></tr>
+<tr><th>Spielhaltung</th><td>Sitzend</td></tr>
+</table>
+</section>
+
+<h2>Empfohlene Einstellungen in Pimax Play</h2>
+<section>
+<table>
+<tr><th>Bildrate</th><td>Die kleinste angebotene (<b>72 Hz</b>, falls vorhanden, sonst 90 Hz). Das Spiel zeichnet jedes Bild für beide Augen getrennt; das braucht etwa die doppelte Grafikleistung.</td></tr>
+<tr><th>Sichtfeld (FOV)</th><td>Zum Start <b>Normal</b> oder kleiner. Ein sehr großes Sichtfeld verteilt das Spielbild auf mehr Fläche: Es wird unschärfer und kostet mehr Leistung.</td></tr>
+<tr><th>Parallele Projektion</th><td><b>Ein</b> (falls Pimax Play die Einstellung anbietet). Dann stehen beide Augenbilder gerade nebeneinander, so wie die Mod es von der Quest kennt. Wenn das Bild doppelt oder verdreht wirkt, zuerst diese Einstellung prüfen.</td></tr>
+<tr><th>Renderqualität</th><td>Zum Start 100 % oder darunter. Die Schärfe des Spielbilds stellt man mit der Datei <code>lp3vr-resolution.txt</code> im Spielordner ein (ohne Datei 120 % = 1728 Zeilen; für die Crystal Super eher 135 bis 150, wenn die Grafikkarte es schafft, siehe <code>EINSTELLUNGEN.md</code>).</td></tr>
+<tr><th>Bewegungsglättung</th><td>Aus. Mit Zwischenbildern wackelt das Bild in diesem Modus leicht.</td></tr>
+</table>
+<p class="note">Die Grafik im Spiel stellt die Mod beim Start selbst ein (beide Augen pro Spielschritt, Spielbild 120 % oder nach <code>lp3vr-resolution.txt</code>, 4x MSAA, Schärfe 1,0, 2000 MB Texturspeicher, Unschärfe-Effekte und Kamerawackeln aus) und stellt die alten Einstellungen beim Beenden wieder her.</p>
+</section>
+
+<h2>Installieren</h2>
+<section>
+<ol>
+<li>Das Spiel schließen.</li>
+<li><code>LP3VR-Installer.exe</code> starten. Der Installer findet das Spiel über Steam selbst; sonst <b>Ordner wählen</b>.</li>
+<li><b>Installieren</b> klicken.</li>
+<li>Pimax Play starten, Brille verbinden, dann das Spiel über Steam starten oder im Installer <b>Spiel starten</b>.</li>
+</ol>
+<p><b>Entfernen:</b> Spiel schließen, Installer starten, <b>Entfernen</b>. Danach startet das Spiel wieder normal am Monitor. Für den Multiplayer die Mod vorher entfernen.</p>
+</section>
+
+<h2>Steuerung</h2>
+<section>
+<img src="Steuerung.png" alt="Belegung der Controller">
+<p>Die Pimax-Controller haben dieselben Tasten wie im Bild (A, B, X, Y, zwei Sticks, Trigger, Griff, Menütaste). Die Belegung ist gleich.</p>
+<p><b>Mit Valve-Index-Controllern</b> gilt, weil links keine X- und Y-Taste vorhanden ist:</p>
+<table>
+<tr><th>Links A</th><td>wie X (Nachladen)</td></tr>
+<tr><th>Links B</th><td>wie Y (Waffe wechseln)</td></tr>
+<tr><th>Linkes Trackpad fest drücken</th><td>wie die Menütaste (kurz Pause, lang Karte)</td></tr>
+<tr><th>Alles andere</th><td>wie im Bild</td></tr>
+</table>
+<ul>
+<li><b>Drehen in Schritten:</b> im Spiel unter Optionen, Punkt <b>DREHEN IN SCHRITTEN</b> (30°, 45° oder aus).</li>
+<li><b>Kämpfe und die Szene auf der Brücke:</b> A gedrückt halten genügt.</li>
+<li><b>Sicht neu zentrieren:</b> beide Sticks klicken.</li>
+<li><b>Waffenhaltung:</b> Sie ist auf die Quest-Controller abgestimmt. Mit anderen Controllern kann die Waffe leicht anders in der Hand liegen.</li>
+</ul>
+</section>
+
+<h2>Spielstände</h2>
+<section>
+<p>Im Pausenmenü gibt es den Punkt <b>SPIELSTÄNDE</b> mit beliebig vielen Spielständen (Datum, Uhrzeit, Ort, Bild). Sie liegen in <code>%LOCALAPPDATA%\LP3VR\saves</code>. Die normalen Spielstände des Spiels bleiben unverändert.</p>
+</section>
+
+<h2>Wenn etwas nicht klappt</h2>
+<section>
+<ul>
+<li><b>Spiel startet am Monitor statt in VR:</b> Pimax Play war beim Start nicht verbunden, oder eine andere OpenXR-Laufzeit ist aktiv.</li>
+<li><b>Bild doppelt oder schräg:</b> Parallele Projektion in Pimax Play einschalten.</li>
+<li><b>Tasten reagieren nicht:</b> Im Protokoll steht, welche Controller die Brille meldet (Zeile <code>controller left / right</code>).</li>
+<li><b>Protokolle zum Schicken:</b> <code>%LOCALAPPDATA%\LP3VR\lp3vr.log</code> und <code>lp3vr-host.log</code>.</li>
+</ul>
+</section>
+
+<p class="note">Lost Planet 3 VR ist eine inoffizielle Mod und steht in keiner Verbindung zu Capcom oder Pimax. Lizenzen der verwendeten Fremdteile: siehe <code>CREDITS.md</code>. Das Hintergrundbild im Installer wird beim Start aus dem eigenen Steam-Bibliothekscache gelesen und ist nicht im Paket enthalten.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+# Lost Planet 3 VR
+
+An unofficial VR mod for **Lost Planet 3** on PC. You play seated, with motion controllers, in real stereo 3D.
+
+> **You need the original game.** This mod contains no game content. It was only tested with the **Steam version** of Lost Planet 3 (App 226720). Other versions may not work.
+
+*Deutsch: siehe [unten](#deutsch). Die deutsche Anleitung liegt dem Download bei.*
+
+## Features
+
+- Real stereo 3D: the game draws both eyes for every moment, so the world and your weapon stay together when you turn or strafe.
+- Motion controllers: the weapon follows your right hand, and your left hand can grab it.
+- The Rig (the mech) is fully playable, with head steering and both arms.
+- Videos, cutscenes, menus and a few special scenes are shown on a large floating screen. Afterwards the mod switches back to VR by itself.
+- Comfort options: snap turning (30°, 45° or off) and no camera shake in the head view.
+- A Windows installer that installs and removes the mod with one click. Your saves and the game files are left untouched.
+
+## Requirements
+
+| | |
+|---|---|
+| Game | Lost Planet 3, Steam version (tested) |
+| Headset | Any OpenXR headset. Tested: Meta Quest 3 over Virtual Desktop. Prepared but not tested: Pimax Crystal Super and Pimax Dream Air (Pimax Play). SteamVR as the OpenXR runtime should also work. |
+| PC | Windows 10 or 11 and a strong graphics card. Drawing every frame twice needs about twice the GPU power of the normal game. |
+
+## Installation
+
+1. Download `LP3VR-Mod-0.9.zip` from [Releases](../../releases) and unpack it.
+2. Close the game and run `LP3VR-Installer.exe`. It finds the game through Steam. If it does not, click *Ordner wählen* and select the Lost Planet 3 folder.
+3. Click *Installieren*.
+4. Start your headset's VR software, connect the headset, then start the game through Steam.
+
+To remove the mod, run the installer again and click *Entfernen*. Remove the mod before you play multiplayer.
+
+The installer copies three files to `Binaries\Win32`: `d3d9.dll`, `lp3vr-host.exe` and `openxr_loader.dll`. An existing `d3d9.dll` from another mod is backed up and restored on removal. The installer's slider sets the game resolution (100 to 150 %). The change applies the next time you start the game.
+
+The installer and the guide are in German. The controls are shown in `Steuerung.png`.
+
+## Building from source
+
+You need [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), the [OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK) and [MinHook](https://github.com/TsudaKageyu/minhook) in one tools folder. Then run:
+
+```powershell
+.\build.ps1 -Tools C:\path\to\tools
+```
+
+The files are written to `build\`. `build.ps1` describes the expected folder layout.
+
+## Status
+
+Version 0.9. The game can be played through, but some scenes may still show issues. Please report problems in [Issues](../../issues). Use *Protokolle sammeln* in the installer to collect the log files.
+
+## Legal
+
+Lost Planet 3 VR is an unofficial fan project and is not affiliated with Capcom, Meta or Pimax. Lost Planet is a trademark of Capcom. The mod's own code is released under the MIT licence (see [LICENSE](LICENSE)). Third-party parts and their licences are listed in [CREDITS.md](CREDITS.md).
+
+---
+
+## Deutsch
+
+Inoffizielle VR-Mod für **Lost Planet 3** am PC, sitzend gespielt, mit Motion-Controllern und echtem 3D.
+
+- **Das Originalspiel wird benötigt.** Die Mod enthält keine Inhalte des Spiels.
+- Getestet wurde nur die **Steam-Version** (App 226720).
+- Den Download findest du unter [Releases](../../releases). Im Zip liegen der Installer, die deutsche Anleitung (`Anleitung.html`), das Steuerungsbild und die Einstellungen.

@@ -1,0 +1,28 @@
+#include <windows.h>
+101 RCDATA "../../build/d3d9.dll"
+102 RCDATA "../../build/lp3vr-host.exe"
+103 RCDATA "../../build/openxr_loader.dll"
+104 RCDATA "controls.png"
+1 24 "installer.manifest"
+1 VERSIONINFO
+FILEVERSION 0,9,0,0
+PRODUCTVERSION 0,9,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040704B0"
+    BEGIN
+      VALUE "FileDescription", "Lost Planet 3 VR installer"
+      VALUE "FileVersion", "0.9"
+      VALUE "ProductName", "Lost Planet 3 VR"
+      VALUE "ProductVersion", "0.9"
+      VALUE "OriginalFilename", "LP3VR-Installer.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0407, 1200
+  END
+END
