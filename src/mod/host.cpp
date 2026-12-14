@@ -988,6 +988,11 @@ static bool FrameLoop() {
   for (int e = 0; e < 2; e++) {
     S->view[e] = VP(views[e].pose); S->viewRel[e] = VP(ToRel(views[e].pose));
     S->fov[e] = { tanf(views[e].fov.angleLeft), tanf(views[e].fov.angleRight), tanf(views[e].fov.angleUp), tanf(views[e].fov.angleDown) };
+    if (e == 1) { static DWORD lastGeo; if (!lastGeo || GetTickCount() - lastGeo > 60000) { lastGeo = GetTickCount() | 1;
+      const XrPosef& a = views[0].pose; const XrPosef& b = views[1].pose; float dx = b.position.x - a.position.x, dy = b.position.y - a.position.y, dz = b.position.z - a.position.z;
+      float dq = fabsf(a.orientation.x * b.orientation.x + a.orientation.y * b.orientation.y + a.orientation.z * b.orientation.z + a.orientation.w * b.orientation.w); if (dq > 1.f) dq = 1.f;
+      const float r2d = 57.29578f; Log("eye geometry: distance %.1f mm, eyes turned %.2f deg apart | left eye L %.1f R %.1f U %.1f D %.1f | right eye L %.1f R %.1f U %.1f D %.1f | head height %.2f m", sqrtf(dx * dx + dy * dy + dz * dz) * 1000.f, 2.f * acosf(dq) * r2d,
+        views[0].fov.angleLeft * r2d, views[0].fov.angleRight * r2d, views[0].fov.angleUp * r2d, views[0].fov.angleDown * r2d, views[1].fov.angleLeft * r2d, views[1].fov.angleRight * r2d, views[1].fov.angleUp * r2d, views[1].fov.angleDown * r2d, hl.pose.position.y); } }
     S->aimRaw[e] = VP(aim[e]); S->aimRel[e] = VP(ToRel(aim[e])); S->gripRel[e] = VP(ToRel(grip[e])); S->ctrlValid[e] = valid[e];
     S->stick[e][0] = stick[e][0]; S->stick[e][1] = stick[e][1]; S->trigger[e] = trig[e]; S->squeeze[e] = sqz[e];
   }

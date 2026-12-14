@@ -12,6 +12,12 @@ In die Datei kommt nur eine Zahl. Die Änderung wirkt beim nächsten Spielstart.
 | `lp3vr-texturepool.txt` | Texturspeicher des Spiels in MB | 2000 | 256 bis 6000 |
 | `lp3vr-sharpen.txt` | Schärfe des 3D-Bildes (Kommazahl mit Punkt, z. B. 1.15) | 1.0 | 0 (aus) bis 1.25 |
 
+Eine weitere Datei liegt nicht im Spielordner, sondern unter `%LOCALAPPDATA%\LP3VR\`:
+
+| Datei | Bedeutung | Standard | Erlaubt |
+|---|---|---|---|
+| `eye-distance.txt` | Augenabstand des 3D-Bildes in Prozent des echten. Weniger = flachere Tiefe, die Welt wirkt größer. Hilft, wenn alles wie eine Miniatur aussieht. | 80 | 20 bis 100 |
+
 ## Empfehlungen je Brille
 
 | Brille | Bildrate | Spielauflösung | VR-Software |

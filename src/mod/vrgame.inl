@@ -49,7 +49,7 @@ static V3 PoseOffset(const VrPose& p, int baseYaw) {
   V3 v = YawBy(ToUE({ p.px, p.py, p.pz }), Y2R(baseYaw));
   return { v.x * kUU, v.y * kUU, v.z * kUU };
 }
-static float EyeNarrow() { static float k = -1.f; if (k < 0.f) { k = 0.2f; bool got = false; if (FILE* f = _wfopen(InData(L"eye-distance.txt").c_str(), L"r")) { char ln[32] = {}; got = true; if (fgets(ln, sizeof ln, f)) { int p = atoi(ln); if (p >= 60 && p <= 100) k = 1.f - p / 100.f; } fclose(f); } Log("eye distance %d percent (file %s)", (int)((1.f - k) * 100.f + 0.5f), got ? "read" : "none"); } return k; }
+static float EyeNarrow() { static float k = -1.f; if (k < 0.f) { k = 0.2f; bool got = false; if (FILE* f = _wfopen(InData(L"eye-distance.txt").c_str(), L"r")) { char ln[32] = {}; got = true; if (fgets(ln, sizeof ln, f)) { int p = atoi(ln); if (p >= 20 && p <= 100) k = 1.f - p / 100.f;   } fclose(f); } Log("eye distance %d percent (file %s)", (int)((1.f - k) * 100.f + 0.5f), got ? "read" : "none"); } return k; }
 static bool ReadPoseBlock(VrPose& eye, uint32_t e, VrPose& raw, VrFov& fov, VrPose& aim, VrPose& grip, uint32_t& valid) {
   if (!S) return false;
   for (int i = 0; i < 4; i++) {
@@ -146,6 +146,7 @@ static void ComputeFov() {
   float sb = SideBand();
   gSrc = { -m * sb, m * sb, m, -m };
   gFovDeg = 2.f * atanf(m * gAspect) * 57.29578f;
+  { static float lastLogged; if (fabsf(gFovDeg - lastLogged) > 0.5f) { lastLogged = gFovDeg; Log("game field of view %.1f deg: largest eye tangent %.3f (%.1f deg), picture aspect %.3f, side band %.3f", gFovDeg, m / 1.03f, atanf(m / 1.03f) * 57.29578f, gAspect, sb); } }
 }
 
 static void ShowHead() {

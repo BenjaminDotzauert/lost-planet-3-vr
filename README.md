@@ -25,7 +25,7 @@ An unofficial VR mod for **Lost Planet 3** on PC. You play seated, with motion c
 
 ## Installation
 
-1. Download `LP3VR-Mod-0.9.2.zip` from [Releases](../../releases) and unpack it.
+1. Download `LP3VR-Mod-0.9.3.zip` from [Releases](../../releases) and unpack it.
 2. Close the game and run `LP3VR-Installer.exe`. It finds the game through Steam. If it does not, click *Choose folder* and select the Lost Planet 3 folder.
 3. Click *Install*.
 4. Start your headset's VR software, connect the headset, then start the game through Steam.
@@ -37,6 +37,8 @@ The installer copies three files to `Binaries\Win32`: `d3d9.dll`, `lp3vr-host.ex
 The installer is in English and German (button at the top right). The detailed guide is in German. The controls are shown in `Controls.png` (English) and `Steuerung.png` (German).
 
 ![Controls](docs/Controls.png)
+
+If the world looks like a miniature (as if you were a giant), lower the 3D eye distance: create `%LOCALAPPDATA%\LP3VR\eye-distance.txt` with a number from 20 to 100 (default 80).
 
 ## Building from source
 
@@ -50,7 +52,7 @@ The files are written to `build\`. `build.ps1` describes the expected folder lay
 
 ## Status
 
-Version 0.9.2. The game can be played through, but some scenes may still show issues. Please report problems in [Issues](../../issues). Use *Collect logs* in the installer to collect the log files. The zip is saved on your desktop and is never sent automatically. It contains only the mod's logs and settings: headset and VR runtime, graphics card, resolution and timing, and what happened in the game (scenes, view switches). No names, accounts, save games, window titles or user folder names.
+Version 0.9.3. The game can be played through, but some scenes may still show issues. Please report problems in [Issues](../../issues). Use *Collect logs* in the installer to collect the log files. The zip is saved on your desktop and is never sent automatically. It contains only the mod's logs and settings: headset and VR runtime, graphics card, resolution and timing, and what happened in the game (scenes, view switches). No names, accounts, save games, window titles or user folder names.
 
 ## Legal
 
