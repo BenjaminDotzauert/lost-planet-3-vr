@@ -962,6 +962,9 @@ static DWORD WINAPI HkXGet(DWORD user, XINPUT_STATE* st) {
   g.bLeftTrigger = (BYTE)(S->trigger[0] * 255);
   g.bRightTrigger = (menuMode && gPointerActive) ? 0 : (BYTE)(S->trigger[1] * 255);
   { static bool hold; if (gAnimMove) hold = true; else if (S->trigger[1] < 0.2f) hold = false; if (hold) g.bRightTrigger = 0; }
+  { static DWORD onAt; static int lg; DWORD tn = GetTickCount();
+    if (gHeadFollowMove && gStruggleMove && tn - gStabAt < 250 && fabsf(gStabDX) < 0.04f && fabsf(gStabDY) < 0.04f) { if (!onAt) { onAt = tn; if (lg++ < 10) Log("knife aim: on the weak point, right trigger pressed by the mod"); } if ((tn - onAt) % 400 < 150) g.bRightTrigger = 255; }
+    else onAt = 0; }
   return ERROR_SUCCESS;
 }
 static DWORD WINAPI HkXSet(DWORD user, XINPUT_VIBRATION* v) {
