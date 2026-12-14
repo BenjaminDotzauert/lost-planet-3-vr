@@ -217,7 +217,7 @@ static void DoLoad(const SaveEntry& e) {
   int slot = e.slot; std::wstring dst = SaveDataDir() + L"\\SaveSlot" + std::to_wstring(slot);
   bool ok = CopyFileW((e.dir + L"\\SPCheckpoint0.sav").c_str(), (dst + L"\\SPCheckpoint0.sav").c_str(), FALSE) && CopyFileW((e.dir + L"\\Description").c_str(), (dst + L"\\Description").c_str(), FALSE);
   if (!ok) { SaveStatus(L"Laden ging nicht: Dateien konnten nicht kopiert werden"); LoadSaveList(); return; }
-  Log("save list: loading %ls into slot %d", e.dir.c_str(), slot); gLoadSlot = slot; gPendLoad = true; gPauseMenuUp = false; gSaveUiOpen = false; gSaveConfirm = 0; LoadSaveList();
+  Log("save list: loading %ls into slot %d", e.dir.substr(e.dir.find_last_of(L'\\') + 1).c_str(), slot);
 }
 static void SaveClick(float u, float v) {
   int id = PanelHit(u, v); DWORD now = GetTickCount();

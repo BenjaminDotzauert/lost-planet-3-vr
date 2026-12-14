@@ -804,7 +804,7 @@ static void PointerStep() {
   { static DWORD awaySince, lastFwd, padAt; if (b || fabsf(S->stick[0][0]) > 0.3f || fabsf(S->stick[0][1]) > 0.3f || fabsf(S->stick[1][0]) > 0.3f || fabsf(S->stick[1][1]) > 0.3f || S->trigger[0] > 0.3f || S->trigger[1] > 0.3f) padAt = now;
     { static float lu, lv; if (S->ptrHit && (fabsf(S->ptrU - lu) > 0.01f || fabsf(S->ptrV - lv) > 0.01f)) { padAt = now; lu = S->ptrU; lv = S->ptrV; } }
     if (fgw != gHwnd && gHwnd && IsWindowVisible(gHwnd)) { if (!awaySince) awaySince = now; else if (now - awaySince > 1000 && now - padAt < 1000 && now - lastFwd > 3000) { lastFwd = now; Log("pointer: the game is behind another window while the controllers are used"); BringGameForward(); } } else awaySince = 0; }
-  { static HWND lastFg; if (fgw != lastFg) { wchar_t nm[64] = {}; if (fgw) GetWindowTextW(fgw, nm, 64); Log("pointer: game in front %d, front window \"%ls\"", fgw == gHwnd, nm); lastFg = fgw; } }
+  { static HWND lastFg; if (fgw != lastFg) { Log("pointer: game in front %d", fgw == gHwnd); lastFg = fgw; } }
   if (S->mode != MODE_SCREEN) gVirtOn = false;
   if (!gPointerActive) {
     if (gPtrL) { RealMouse(MOUSEEVENTF_LEFTUP); gPtrL = false; }
@@ -842,7 +842,7 @@ static void KeepWindowSmall() {
   if (r.right - r.left == gSmallW && r.bottom - r.top == gSmallH) return;
   if (GetCapture() == gSmallWnd) return;
   static int n; WNDPROC cur = (WNDPROC)GetWindowLongPtrW(gSmallWnd, GWLP_WNDPROC);
-  if (n++ < 6) Log("window: found %ldx%ld at %ld,%ld, window procedure ours %d, style 0x%lx, setting %dx%d", r.right - r.left, r.bottom - r.top, r.left, r.top, cur == BigWndProc, (long)GetWindowLongW(gSmallWnd, GWL_STYLE), gSmallW, gSmallH);
+  if (n++ < 6) Log("window: found %ldx%ld, window procedure ours %d, style 0x%lx, setting %dx%d", r.right - r.left, r.bottom - r.top, cur == BigWndProc, (long)GetWindowLongW(gSmallWnd, GWL_STYLE), gSmallW, gSmallH);
   SetWindowPos(gSmallWnd, nullptr, gSmallMoved ? r.left : gSmallX, gSmallMoved ? r.top : gSmallY, gSmallW, gSmallH, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
 }
 static void PointerTick() {
@@ -998,7 +998,7 @@ static LRESULT CALLBACK BigWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       WINDOWPOS* wp = (WINDOWPOS*)l;
       if (!gSmallMoved) { wp->x = gSmallX; wp->y = gSmallY; wp->flags &= ~SWP_NOMOVE; }
       wp->cx = gSmallW; wp->cy = gSmallH; wp->flags &= ~SWP_NOSIZE;
-      { static int n; if (n++ < 6) Log("window: position change held to %dx%d at %d,%d", wp->cx, wp->cy, wp->x, wp->y); }
+      { static int n; if (n++ < 6) Log("window: position change held to %dx%d", wp->cx, wp->cy); }
       return lr;
     }
     if (m == WM_GETMINMAXINFO) { LRESULT lr = CallWindowProcW(old, h, m, w, l); MINMAXINFO* mm = (MINMAXINFO*)l; mm->ptMinTrackSize.x = 160; mm->ptMinTrackSize.y = 120; return lr; }
@@ -1026,7 +1026,7 @@ static HWND WINAPI HkCWEW(DWORD ex, LPCWSTR c, LPCWSTR n, DWORD st, int x, int y
       gSmallWnd = r;
       gSmallX = mi.rcWork.left; gSmallY = mi.rcWork.top; gSmallW = (mi.rcMonitor.right - mi.rcMonitor.left) / 2; gSmallH = (mi.rcMonitor.bottom - mi.rcMonitor.top) / 2;
       SetWindowPos(r, nullptr, gSmallX, gSmallY, gSmallW, gSmallH, SWP_NOZORDER | SWP_NOACTIVATE);
-      Log("window: %dx%d at %d,%d", gSmallW, gSmallH, gSmallX, gSmallY);
+      Log("window: %dx%d", gSmallW, gSmallH);
     }
   }
   return r;

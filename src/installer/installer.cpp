@@ -215,7 +215,8 @@ static bool CollectLogs(std::wstring& zipOut, std::wstring& msg) {
   static const wchar_t* const kPatterns[] = { L"*.log", L"*.dmp", L"*.txt" };
   for (auto pat : kPatterns) { WIN32_FIND_DATAW fd; HANDLE f = FindFirstFileW((dir + pat).c_str(), &fd); if (f == INVALID_HANDLE_VALUE) continue;
     do { if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.nFileSizeHigh == 0 && fd.nFileSizeLow < 200u * 1024 * 1024) add(fd.cFileName); } while (FindNextFileW(f, &fd)); FindClose(f); }
-  { std::string info = "installer=0.9.1\r\ngame=" ; for (wchar_t c : gGame) info += (c < 128 ? (char)c : '_');
+  { std::string info = "installer=0.9.1\r\ngame=" ; { std::wstring g = gGame; size_t u = g.find(L"\\Users\\"); if (u == std::wstring::npos) u = g.find(L"\\users\\"); if (u != std::wstring::npos) { size_t s = u + 7, e = g.find(L'\\', s); g.replace(s, (e == std::wstring::npos ? g.size() : e) - s, L"<user>"); }
+    for (wchar_t c : g) info += (c < 128 ? (char)c : '_'); }
     info += "\r\nstate=" + std::to_string((int)GetState(gGame)) + "\r\n";
     for (auto& x : ForeignGraphicsFiles(gGame)) { info += "foreign="; for (wchar_t c : x) info += (c < 128 ? (char)c : '_'); info += "\r\n"; }
     files.push_back({ "installer-info.txt", std::vector<char>(info.begin(), info.end()) }); }

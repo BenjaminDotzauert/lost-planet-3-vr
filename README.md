@@ -50,7 +50,7 @@ The files are written to `build\`. `build.ps1` describes the expected folder lay
 
 ## Status
 
-Version 0.9.1. The game can be played through, but some scenes may still show issues. Please report problems in [Issues](../../issues). Use *Collect logs* in the installer to collect the log files.
+Version 0.9.1. The game can be played through, but some scenes may still show issues. Please report problems in [Issues](../../issues). Use *Collect logs* in the installer to collect the log files. The zip is saved on your desktop and is never sent automatically. It contains only the mod's logs and settings: headset and VR runtime, graphics card, resolution and timing, and what happened in the game (scenes, view switches). No names, accounts, save games, window titles or user folder names.
 
 ## Legal
 

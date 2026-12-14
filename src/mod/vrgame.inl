@@ -1541,7 +1541,7 @@ static void WriteCrashDump(EXCEPTION_POINTERS* e) {
   HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr); if (f == INVALID_HANDLE_VALUE) return;
   MINIDUMP_EXCEPTION_INFORMATION mi{ GetCurrentThreadId(), e, FALSE };
   BOOL ok = mdw(GetCurrentProcess(), GetCurrentProcessId(), f, (MINIDUMP_TYPE)(MiniDumpWithIndirectlyReferencedMemory | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules), &mi, nullptr, nullptr);
-  CloseHandle(f); Log("crash report %ls written: %d", p, ok);
+  CloseHandle(f); Log("crash report %ls written: %d", wcsrchr(p, L'\\') + 1, ok);
 }
 static LONG CALLBACK NoteCrash(EXCEPTION_POINTERS* e) {
   static LONG seen; if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || InterlockedIncrement(&seen) > 6) return EXCEPTION_CONTINUE_SEARCH;
