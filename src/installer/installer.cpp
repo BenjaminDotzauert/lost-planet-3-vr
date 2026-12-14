@@ -22,9 +22,10 @@ static bool gEn = true;
 static const wchar_t* T(const wchar_t* de, const wchar_t* en) { return gEn ? en : de; }
 static void LoadLang() { wchar_t v[8] = {}; DWORD sz = sizeof v; if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\LP3VR", L"InstallerLanguage", RRF_RT_REG_SZ, nullptr, v, &sz) == ERROR_SUCCESS) gEn = _wcsicmp(v, L"de") != 0; }
 static void SaveLang() { HKEY k; if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\LP3VR", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS) { const wchar_t* v = gEn ? L"en" : L"de"; RegSetValueExW(k, L"InstallerLanguage", 0, REG_SZ, (const BYTE*)v, (DWORD)((wcslen(v) + 1) * sizeof(wchar_t))); RegCloseKey(k); } }
-static HWND gWnd, gStatus, gPath, gInstall, gRemove, gStart, gRes, gResText, gBrowse, gClose, gNote, gScheme2, gLogs, gLang; static HBRUSH gResBrush;
-static int ReadRes(const std::wstring& game) { int v = 0; if (FILE* f = _wfopen((game + L"\\Binaries\\Win32\\lp3vr-resolution.txt").c_str(), L"r")) { if (fscanf(f, "%d", &v) != 1) v = 0; fclose(f); } return v >= 80 && v <= 200 ? v : 120; }
-static void ShowRes(int v) { wchar_t b[64]; swprintf(b, 64, T(L"Auflösung: %d %%", L"Resolution: %d %%"), v); SetWindowTextW(gResText, b); }
+static HWND gWnd, gStatus, gPath, gInstall, gRemove, gStart, gRes, gResText, gBrowse, gClose, gNote, gScheme2, gLogs, gLang, gAuto; static bool gResAuto; static HBRUSH gResBrush;
+static int ReadRes(const std::wstring& game) { int v = 0; char b[16] = {}; if (FILE* f = _wfopen((game + L"\\Binaries\\Win32\\lp3vr-resolution.txt").c_str(), L"r")) { if (fgets(b, sizeof b, f)) { if (!_strnicmp(b, "auto", 4)) v = -1; else v = atoi(b); } fclose(f); } return v == -1 ? -1 : v >= 80 && v <= 200 ? v : 120; }
+static void WriteRes(const std::wstring& game, int v) { if (FILE* f = _wfopen((game + L"\\Binaries\\Win32\\lp3vr-resolution.txt").c_str(), L"w")) { if (v < 0) fprintf(f, "auto\n"); else fprintf(f, "%d\n", v); fclose(f); } }
+static void ShowRes(int v) { wchar_t b[64]; if (v < 0) swprintf(b, 64, L"%s", T(L"Auflösung: Auto", L"Resolution: auto")); else swprintf(b, 64, T(L"Auflösung: %d %%", L"Resolution: %d %%"), v); SetWindowTextW(gResText, b); }
 
 static std::wstring Bin(const std::wstring& game) { return game + L"\\Binaries\\Win32\\"; }
 static bool Exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
@@ -214,7 +215,7 @@ static bool CollectLogs(std::wstring& zipOut, std::wstring& msg) {
   static const wchar_t* const kPatterns[] = { L"*.log", L"*.dmp", L"*.txt" };
   for (auto pat : kPatterns) { WIN32_FIND_DATAW fd; HANDLE f = FindFirstFileW((dir + pat).c_str(), &fd); if (f == INVALID_HANDLE_VALUE) continue;
     do { if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.nFileSizeHigh == 0 && fd.nFileSizeLow < 200u * 1024 * 1024) add(fd.cFileName); } while (FindNextFileW(f, &fd)); FindClose(f); }
-  { std::string info = "installer=0.9\r\ngame=" ; for (wchar_t c : gGame) info += (c < 128 ? (char)c : '_');
+  { std::string info = "installer=0.9.1\r\ngame=" ; for (wchar_t c : gGame) info += (c < 128 ? (char)c : '_');
     info += "\r\nstate=" + std::to_string((int)GetState(gGame)) + "\r\n";
     for (auto& x : ForeignGraphicsFiles(gGame)) { info += "foreign="; for (wchar_t c : x) info += (c < 128 ? (char)c : '_'); info += "\r\n"; }
     files.push_back({ "installer-info.txt", std::vector<char>(info.begin(), info.end()) }); }
@@ -270,7 +271,7 @@ static void DrawButton(const DRAWITEMSTRUCT* di) {
   HDC mem = CreateCompatibleDC(dc); HBITMAP buf = CreateCompatibleBitmap(dc, w, h); HGDIOBJ oldB = SelectObject(mem, buf);
   { RECT pr; GetWindowRect(di->hwndItem, &pr); MapWindowPoints(nullptr, GetParent(di->hwndItem), (POINT*)&pr, 2);
     HDC bg = CreateCompatibleDC(dc); HGDIOBJ ob = SelectObject(bg, gBg); BitBlt(mem, 0, 0, w, h, bg, pr.left, pr.top, SRCCOPY); SelectObject(bg, ob); DeleteDC(bg); }
-  bool dis = di->itemState & ODS_DISABLED, down = di->itemState & ODS_SELECTED, focus = di->itemState & ODS_FOCUS;
+  bool dis = di->itemState & ODS_DISABLED, down = (di->itemState & ODS_SELECTED) || (di->hwndItem == gAuto && gResAuto), focus = di->itemState & ODS_FOCUS;
   { Gdiplus::Graphics g(mem); g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     Gdiplus::GraphicsPath p; float rr = h * 0.22f, x0 = 0.5f, y0 = 0.5f, x1 = w - 1.5f, y1 = h - 1.5f;
     p.AddArc(x0, y0, rr * 2, rr * 2, 180, 90); p.AddArc(x1 - rr * 2, y0, rr * 2, rr * 2, 270, 90); p.AddArc(x1 - rr * 2, y1 - rr * 2, rr * 2, rr * 2, 0, 90); p.AddArc(x0, y1 - rr * 2, rr * 2, rr * 2, 90, 90); p.CloseFigure();
@@ -316,7 +317,7 @@ static void Refresh() {
   EnableWindow(gInstall, s == NotInstalled || s == OlderVersion);
   EnableWindow(gRemove, s == Installed || s == OlderVersion);
   EnableWindow(gStart, s != NoGame);
-  EnableWindow(gRes, s != NoGame); { int v = ReadRes(gGame); SendMessageW(gRes, TBM_SETPOS, TRUE, std::clamp(v, 100, 150)); ShowRes(v); }
+  { int v = ReadRes(gGame); gResAuto = v < 0; EnableWindow(gRes, s != NoGame && !gResAuto); EnableWindow(gAuto, s != NoGame); if (!gResAuto) SendMessageW(gRes, TBM_SETPOS, TRUE, std::clamp(v, 100, 200)); ShowRes(v); InvalidateRect(gAuto, nullptr, TRUE); }
   if (gBg) RedrawWindow(gWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 static void Browse() {
@@ -328,7 +329,7 @@ static void Browse() {
   if (IsGameDir(path)) { gGame = path; Refresh(); }
   else MessageBoxW(gWnd, T(L"In diesem Ordner liegt Lost Planet 3 nicht. Gesucht wird Binaries\\Win32\\LostPlanetGame.exe.", L"Lost Planet 3 is not in this folder. Looking for Binaries\\Win32\\LostPlanetGame.exe."), L"Lost Planet 3 VR", MB_ICONWARNING);
 }
-enum { ID_INSTALL = 1, ID_REMOVE, ID_START, ID_BROWSE, ID_CLOSE, ID_SCHEME, ID_LOGS, ID_LANG };
+enum { ID_INSTALL = 1, ID_REMOVE, ID_START, ID_BROWSE, ID_CLOSE, ID_SCHEME, ID_LOGS, ID_LANG, ID_AUTO };
 static void ApplyLang() {
   SetWindowTextW(gBrowse, T(L"Ordner wählen", L"Choose folder"));
   SetWindowTextW(gInstall, T(L"Installieren", L"Install"));
@@ -354,6 +355,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       case ID_LOGS: { std::wstring zip; bool ok = CollectLogs(zip, msg); MessageBoxW(h, msg.c_str(), L"Lost Planet 3 VR", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
         if (ok) { std::wstring arg = L"/select,\"" + zip + L"\""; ShellExecuteW(h, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL); } break; }
       case ID_CLOSE: DestroyWindow(h); break;
+      case ID_AUTO: gResAuto = !gResAuto; WriteRes(gGame, gResAuto ? -1 : (int)SendMessageW(gRes, TBM_GETPOS, 0, 0)); Refresh(); break;
       case ID_LANG: gEn = !gEn; SaveLang(); if (gSchemeWnd) DestroyWindow(gSchemeWnd); delete gScheme; gScheme = nullptr; ApplyLang(); break;
     }
     return 0;
@@ -361,7 +363,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
   if (m == WM_HSCROLL && (HWND)l == gRes) {
     int v = (int)SendMessageW(gRes, TBM_GETPOS, 0, 0), s = (v + 2) / 5 * 5; if (s != v) SendMessageW(gRes, TBM_SETPOS, TRUE, s);
     ShowRes(s); if (gBg) { RECT r; GetWindowRect(gResText, &r); MapWindowPoints(nullptr, h, (POINT*)&r, 2); RedrawWindow(h, &r, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW); }
-    if (LOWORD(w) == SB_ENDSCROLL || LOWORD(w) == TB_ENDTRACK) { if (FILE* f = _wfopen(Bin(gGame).append(L"lp3vr-resolution.txt").c_str(), L"w")) { fprintf(f, "%d\n", s); fclose(f); } }
+    if (LOWORD(w) == SB_ENDSCROLL || LOWORD(w) == TB_ENDTRACK) WriteRes(gGame, s);
     return 0; }
   if (m == WM_ERASEBKGND && gBg) { HDC dc = (HDC)w, mem = CreateCompatibleDC(dc); HGDIOBJ old = SelectObject(mem, gBg); RECT rc; GetClientRect(h, &rc); BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY); SelectObject(mem, old); DeleteDC(mem); return 1; }
   if (m == WM_DRAWITEM && gBg) { DrawButton((const DRAWITEMSTRUCT*)l); return TRUE; }
@@ -415,8 +417,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
   gScheme2 = Make(L"BUTTON", L"", WS_TABSTOP, 20, 244, 180, 34, ID_SCHEME, font);
   gLogs = Make(L"BUTTON", L"", WS_TABSTOP, 208, 244, 180, 34, ID_LOGS, font);
   gResText = Make(L"STATIC", L"", 0, 20, 296, 150, 26, 0, font);
-  gRes = Make(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_AUTOTICKS | TBS_BOTTOM, 170, 292, 370, 32, 0, font);
-  SendMessageW(gRes, TBM_SETRANGE, TRUE, MAKELPARAM(100, 150)); SendMessageW(gRes, TBM_SETTICFREQ, 5, 0); SendMessageW(gRes, TBM_SETLINESIZE, 0, 5); SendMessageW(gRes, TBM_SETPAGESIZE, 0, 5);
+  gRes = Make(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_AUTOTICKS | TBS_BOTTOM, 170, 292, 284, 32, 0, font);
+  gAuto = Make(L"BUTTON", L"Auto", WS_TABSTOP, 462, 292, 78, 30, ID_AUTO, font);
+  SendMessageW(gRes, TBM_SETRANGE, TRUE, MAKELPARAM(100, 200)); SendMessageW(gRes, TBM_SETTICFREQ, 10, 0); SendMessageW(gRes, TBM_SETLINESIZE, 0, 5); SendMessageW(gRes, TBM_SETPAGESIZE, 0, 5);
   ApplyLang();
   ShowWindow(gWnd, show);
   MSG msg; while (GetMessageW(&msg, nullptr, 0, 0)) { if (!IsDialogMessageW(gWnd, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); } }

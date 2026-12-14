@@ -8,7 +8,7 @@ In die Datei kommt nur eine Zahl. Die Änderung wirkt beim nächsten Spielstart.
 
 | Datei | Bedeutung | Standard | Erlaubt |
 |---|---|---|---|
-| `lp3vr-resolution.txt` | Spielauflösung in Prozent von 1440 Zeilen (120 = 1728 Zeilen) | 120 | 80 bis 200 (Regler im Installer: 100 bis 150) |
+| `lp3vr-resolution.txt` | Spielauflösung in Prozent von 1440 Zeilen (120 = 1728 Zeilen) | 120 | 80 bis 200 oder `auto` (Regler im Installer: 100 bis 200, Knopf „Auto“) |
 | `lp3vr-texturepool.txt` | Texturspeicher des Spiels in MB | 2000 | 256 bis 6000 |
 | `lp3vr-sharpen.txt` | Schärfe des 3D-Bildes (Kommazahl mit Punkt, z. B. 1.15) | 1.0 | 0 (aus) bis 1.25 |
 
@@ -18,7 +18,7 @@ In die Datei kommt nur eine Zahl. Die Änderung wirkt beim nächsten Spielstart.
 |---|---|---|---|
 | Meta Quest 3 (Virtual Desktop), **getestet** | 72 Hz, SSW aus | 125 % | Qualität Medium, Sichtfeld 75 % / 75 % |
 | Pimax Crystal Super (Pimax Play), nicht getestet | kleinste angebotene (72 Hz, sonst 90 Hz) | 135 bis 150 % mit starker Grafikkarte | Renderqualität 100 %, Bewegungsglättung aus, parallele Projektion an |
-| Pimax Dream Air / Dream Air SE (Pimax Play), nicht getestet | 72 Hz | 135 bis 150 % mit starker Grafikkarte | Renderqualität 100 %, Bewegungsglättung aus, Foveated Rendering aus, parallele Projektion an |
+| Pimax Dream Air / Dream Air SE (Pimax Play), nicht getestet | 72 Hz | 150 bis 200 % oder Auto, mit starker Grafikkarte | Renderqualität 100 %, Bewegungsglättung aus, Foveated Rendering aus, parallele Projektion an |
 
 ## Hinweise
 - **Auflösung:** Mehr Prozent macht das Bild schärfer, kostet aber Grafikleistung. Fehlen Bilder (Ruckeln beim Seitwärtsgehen), eine Stufe zurück, etwa 5 Prozentpunkte. Erfahrungswert bei 72 Hz: 120 % und 125 % schaffen fast überall alle Bilder, 135 % nicht in schweren Szenen.

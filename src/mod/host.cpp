@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <tlhelp32.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <stdio.h>
@@ -405,6 +406,18 @@ static bool CreateAction(XrAction* a, const char* name, XrActionType type, bool 
   return true;
 }
 static HANDLE gParent;
+static uint32_t EyeLineCap() {
+  wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH); wchar_t* sl = wcsrchr(p, L'\\'); if (!sl) return 2400; wcscpy(sl + 1, L"lp3vr-resolution.txt");
+  char b[16] = {}; if (FILE* f = _wfopen(p, L"r")) { if (!fgets(b, sizeof b, f)) b[0] = 0; fclose(f); }
+  if (!_strnicmp(b, "auto", 4)) return LP3VR_MAXH;
+  int pct = atoi(b); uint32_t lines = pct >= 80 && pct <= 200 ? (uint32_t)(1440 * pct / 100) : 0; return lines > 2400 ? (lines > LP3VR_MAXH ? LP3VR_MAXH : lines) : 2400;
+}
+static bool PimaxRunning() {
+  HANDLE sn = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); if (sn == INVALID_HANDLE_VALUE) return false;
+  PROCESSENTRY32W pe{ sizeof pe }; bool found = false;
+  for (BOOL ok = Process32FirstW(sn, &pe); ok && !found; ok = Process32NextW(sn, &pe)) { wchar_t n[MAX_PATH]; wcsncpy(n, pe.szExeFile, MAX_PATH - 1); n[MAX_PATH - 1] = 0; _wcslwr(n); if (wcsstr(n, L"pimax") || !wcsncmp(n, L"piservice", 9) || !wcsncmp(n, L"pi_server", 9)) found = true; }
+  CloseHandle(sn); return found;
+}
 static const char* HeadsetFamily(const char* sys) {
   char s[XR_MAX_SYSTEM_NAME_SIZE] = {}; for (int i = 0; sys[i] && i < XR_MAX_SYSTEM_NAME_SIZE - 1; i++) s[i] = (char)tolower((unsigned char)sys[i]);
   if (strstr(s, "dream air se")) return "Pimax Dream Air SE";
@@ -415,6 +428,7 @@ static const char* HeadsetFamily(const char* sys) {
   if (strstr(s, "pimax")) return "Pimax";
   if (strstr(s, "quest")) return "Meta Quest";
   if (strstr(s, "index")) return "Valve Index";
+  if (strstr(s, "lighthouse") && PimaxRunning()) return "Pimax (SteamVR)";
   return "unknown";
 }
 static void WriteHeadsetInfo(const char* runtime, const char* sys, uint32_t recW, uint32_t recH, uint32_t eyeH) {
@@ -542,7 +556,7 @@ static int ProbeHeadset() {
   if (XR_SUCCEEDED(xrEnumerateViewConfigurationViews(pinst, psys, XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, 0, &n, nullptr)) && n >= 2) {
     vv.assign(n, { XR_TYPE_VIEW_CONFIGURATION_VIEW }); xrEnumerateViewConfigurationViews(pinst, psys, XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, n, &n, vv.data()); }
   if (vv.size() < 2) { Log("probe: no view sizes"); xrDestroyInstance(pinst); return 4; }
-  uint32_t h = vv[0].recommendedImageRectHeight; if (h > 2400) h = 2400; if (h > vv[0].maxImageRectHeight) h = vv[0].maxImageRectHeight;
+  uint32_t h = vv[0].recommendedImageRectHeight, cap = EyeLineCap(); if (h > cap) h = cap; if (h > vv[0].maxImageRectHeight) h = vv[0].maxImageRectHeight;
   WriteHeadsetInfo(ip.runtimeName, sp.systemName, vv[0].recommendedImageRectWidth, vv[0].recommendedImageRectHeight, h);
   xrDestroyInstance(pinst);
   return 0;
@@ -598,7 +612,7 @@ static bool InitXr() {
     XrSwapchainCreateInfo ci{ XR_TYPE_SWAPCHAIN_CREATE_INFO };
     ci.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT;
     ci.format = fmt; ci.sampleCount = 1; ci.width = (uint32_t)(vv[e].recommendedImageRectWidth * 1.45f); ci.height = vv[e].recommendedImageRectHeight;
-    if (ci.height > 2400) { ci.width = (uint32_t)((uint64_t)ci.width * 2400 / ci.height); ci.height = 2400; }
+    { uint32_t cap = EyeLineCap(); if (ci.height > cap) { ci.width = (uint32_t)((uint64_t)ci.width * cap / ci.height); ci.height = cap; } }
     if (ci.width > vv[e].maxImageRectWidth) ci.width = vv[e].maxImageRectWidth; if (ci.height > vv[e].maxImageRectHeight) ci.height = vv[e].maxImageRectHeight;
     ci.faceCount = 1; ci.arraySize = 1; ci.mipCount = 1;
     XRC(xrCreateSwapchain(sess, &ci, &sc[e]));

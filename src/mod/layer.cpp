@@ -1121,9 +1121,11 @@ static void WriteVrSettings() {
   { int se = 0; if (FILE* fs = _wfopen(InData(L"sync-eyes.txt").c_str(), L"r")) { if (fscanf(fs, "%d", &se) != 1) se = 0; fclose(fs); }
     if (!(hz > 0 && hz <= 50)) { (void)se; pct = 120; Log("both eyes per step is on: game picture %d%%", pct); } }
   if (Exists(L"lp3vr-twoeyes.txt")) { int tp = 0; if (FILE* ft = _wfopen(InDir(L"lp3vr-twoeyes.txt").c_str(), L"r")) { if (fscanf(ft, "%d", &tp) != 1) tp = 0; fclose(ft); } pct = (tp >= 80 && tp <= 200) ? tp : 120; Log("both eyes per step: game picture %d%%", pct); }
-  { int rp = 0; if (FILE* fr2 = _wfopen(InDir(L"lp3vr-resolution.txt").c_str(), L"r")) { if (fscanf(fr2, "%d", &rp) != 1) rp = 0; fclose(fr2); }
+  bool resAuto = false;
+  { int rp = 0; if (FILE* fr2 = _wfopen(InDir(L"lp3vr-resolution.txt").c_str(), L"r")) { char rb[16] = {}; if (fgets(rb, sizeof rb, fr2)) { if (!_strnicmp(rb, "auto", 4)) resAuto = true; else rp = atoi(rb); } fclose(fr2); }
     if (rp >= 80 && rp <= 200) { pct = rp; Log("game picture from lp3vr-resolution.txt: %d%%", pct); } }
   int side = kRefLines * pct / 100; (void)kRefEyeLines;
+  if (resAuto && eyeH >= 1080) { side = eyeH; Log("game picture automatic: %d lines like the eye images", side); }
   if (side < 1080) side = 1080; if (side > (int)LP3VR_MAXH) side = LP3VR_MAXH; side &= ~1;
   Log("headset: %s, eye images %d lines -> game picture %d lines", fam, eyeH, side);
   gLodBias = 0.f;
