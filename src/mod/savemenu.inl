@@ -1,4 +1,4 @@
-// Lost Planet 3 VR - in-game save menu and on-screen hints.
+// Lost Planet 3 VR - in-game save menu and on-screen hints (German / English).
 #include <shlobj.h>
 #include <algorithm>
 
@@ -22,6 +22,16 @@ static const float kSbU0 = 0.2818f, kSbV0 = 0.5094f, kSbU1 = 0.7190f, kSbV1 = 0.
 static const UINT kSbW = 1148, kSbH = 70;
 static const int kRows = 4;
 
+static int gUiEn = -1;
+static bool UiEn() {
+  if (gUiEn >= 0) return gUiEn != 0;
+  gUiEn = 1; std::wstring bin = InDir(L"");
+  char o[8] = {}; if (FILE* f = _wfopen(InDir(L"lp3vr-language.txt").c_str(), L"r")) { if (fgets(o, sizeof o, f)) { if (!_strnicmp(o, "de", 2)) gUiEn = 0; else if (!_strnicmp(o, "en", 2)) gUiEn = 1; } fclose(f); if (o[0]) { Log("language: %s from lp3vr-language.txt", gUiEn ? "English" : "German"); return gUiEn != 0; } }
+  std::wstring d = bin; for (int up = 0; up < 4 && !d.empty(); up++) { if (d.back() == L'\\') d.pop_back(); size_t s = d.find_last_of(L'\\'); if (s == std::wstring::npos) { d.clear(); break; } d.resize(s); }
+  if (FILE* f = _wfopen((d + L"\\appmanifest_226720.acf").c_str(), L"r")) { char ln[256]; while (fgets(ln, sizeof ln, f)) { char* k = strstr(ln, "\"language\""); if (k && strstr(k + 10, "\"german\"")) { gUiEn = 0; break; } } fclose(f); }
+  Log("language of the mod's texts: %s", gUiEn ? "English" : "German"); return gUiEn != 0;
+}
+static const wchar_t* Tx(const wchar_t* de, const wchar_t* en) { return UiEn() ? en : de; }
 static void SaveStatus(const wchar_t* s) { gSaveStatus = s; gSaveStatusT = GetTickCount(); gSaveUiDirty = true; Log("save list: %ls", s); }
 
 static void ParseDescription(const std::wstring& file, std::wstring& place, std::wstring& played) {
@@ -30,7 +40,7 @@ static void ParseDescription(const std::wstring& file, std::wstring& place, std:
   size_t p = s.find("WorldMap."); if (p != std::string::npos) { size_t e = s.find('>', p); std::string w = s.substr(p + 9, e == std::string::npos ? 20 : e - p - 9); place.assign(w.begin(), w.end()); }
   auto num = [&](const char* key) { size_t k = s.find(key); if (k == std::string::npos || k == 0) return -1; size_t b = k; while (b > 0 && isdigit((unsigned char)s[b - 1])) b--; return b < k ? atoi(s.substr(b, k - b).c_str()) : -1; };
   int h = num("<Strings:SPEngine.SPCheckpoint.Hours>"), m = num("<Strings:SPEngine.SPCheckpoint.Minutes>");
-  if (h >= 0 || m >= 0) { wchar_t b[48]; _snwprintf(b, 48, L"Spielzeit %d Std %d Min", h < 0 ? 0 : h, m < 0 ? 0 : m); played = b; }
+  if (h >= 0 || m >= 0) { wchar_t b[48]; _snwprintf(b, 48, Tx(L"Spielzeit %d Std %d Min", L"Played %d h %d min"), h < 0 ? 0 : h, m < 0 ? 0 : m); played = b; }
 }
 static void LoadSaveList() {
   gSaves.clear(); std::wstring root = ModSaveDir(); WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW((root + L"\\*").c_str(), &fd);
@@ -39,7 +49,7 @@ static void LoadSaveList() {
       FILE* f = _wfopen((e.dir + L"\\info.txt").c_str(), L"r"); if (f) { int sl = 0, au = 0; if (fscanf(f, "%d %d", &sl, &au) >= 1) { e.slot = sl; e.autoKept = au != 0; } fclose(f); }
       ParseDescription(e.dir + L"\\Description", e.place, e.played);
       ULONGLONG t = FileTime(e.dir + L"\\SPCheckpoint0.sav"); FILETIME ft{ (DWORD)t, (DWORD)(t >> 32) }, lt; SYSTEMTIME st; FileTimeToLocalFileTime(&ft, &lt); FileTimeToSystemTime(&lt, &st);
-      wchar_t b[64]; _snwprintf(b, 64, L"%02d.%02d.%04d  %02d:%02d", st.wDay, st.wMonth, st.wYear, st.wHour, st.wMinute); e.when = b;
+      wchar_t b[64]; if (UiEn()) _snwprintf(b, 64, L"%04d-%02d-%02d  %02d:%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute); else _snwprintf(b, 64, L"%02d.%02d.%04d  %02d:%02d", st.wDay, st.wMonth, st.wYear, st.wHour, st.wMinute); e.when = b;
       gSaves.push_back(e); } while (FindNextFileW(h, &fd)); FindClose(h); }
   std::sort(gSaves.begin(), gSaves.end(), [](const SaveEntry& a, const SaveEntry& b) { return a.dir > b.dir; });
   int pages = ((int)gSaves.size() + kRows - 1) / kRows; if (gSavePage >= pages) gSavePage = pages ? pages - 1 : 0;
@@ -106,14 +116,14 @@ static void BuildSavePanel(IDirect3DDevice9* d) {
   HFONT fB = CreateFontW(-28, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Bahnschrift Condensed");
   HFONT fR = CreateFontW(-30, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Bahnschrift Condensed");
   HFONT fS = CreateFontW(-25, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Bahnschrift Condensed");
-  HGDIOBJ oldF = SelectObject(dc, fT); SetTextColor(dc, RGB(235, 240, 240)); RECT tr{ 40, 20, 690, 90 }; DrawTextW(dc, L"SPIELSTÄNDE", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+  HGDIOBJ oldF = SelectObject(dc, fT); SetTextColor(dc, RGB(235, 240, 240)); RECT tr{ 40, 20, 690, 90 }; DrawTextW(dc, Tx(L"SPIELSTÄNDE", L"SAVES"), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
   bool waiting = gSaveWaitUntil != 0; DWORD now = GetTickCount(); bool conf = gSaveConfirm && now - gSaveConfirmT < 4000;
-  GdiButton(dc, RcNew(), waiting ? L"SPEICHERT …" : L"NEU SPEICHERN", gSaveHover == 1, false, fB);
-  GdiButton(dc, RcClose(), L"SCHLIESSEN", gSaveHover == 2, false, fB);
+  GdiButton(dc, RcNew(), waiting ? Tx(L"SPEICHERT …", L"SAVING …") : Tx(L"NEU SPEICHERN", L"NEW SAVE"), gSaveHover == 1, false, fB);
+  GdiButton(dc, RcClose(), Tx(L"SCHLIESSEN", L"CLOSE"), gSaveHover == 2, false, fB);
   SelectObject(dc, fS); SetTextColor(dc, RGB(240, 170, 60)); RECT sr{ 40, 88, 1240, 124 };
   if (!gSaveStatus.empty() && now - gSaveStatusT < 8000) DrawTextW(dc, gSaveStatus.c_str(), -1, &sr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
   int pages = ((int)gSaves.size() + kRows - 1) / kRows;
-  if (gSaves.empty()) { SelectObject(dc, fR); SetTextColor(dc, RGB(170, 180, 185)); RECT er{ 40, 300, 1240, 400 }; DrawTextW(dc, L"Noch keine Spielstände. NEU SPEICHERN legt einen an der jetzigen Stelle an.", -1, &er, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+  if (gSaves.empty()) { SelectObject(dc, fR); SetTextColor(dc, RGB(170, 180, 185)); RECT er{ 40, 300, 1240, 400 }; DrawTextW(dc, Tx(L"Noch keine Spielstände. NEU SPEICHERN legt einen an der jetzigen Stelle an.", L"No saves yet. NEW SAVE creates one at the current place."), -1, &er, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
   for (int r = 0; r < kRows; r++) { int i = gSavePage * kRows + r; if (i >= (int)gSaves.size()) break; const SaveEntry& e = gSaves[i]; RECT rr = RcRow(r);
     HBRUSH rb = CreateSolidBrush(RGB(20, 30, 36)); FillRect(dc, &rr, rb); DeleteObject(rb);
     HBITMAP th = (HBITMAP)LoadImageW(nullptr, (e.dir + L"\\thumb.bmp").c_str(), IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);
@@ -124,11 +134,11 @@ static void BuildSavePanel(IDirect3DDevice9* d) {
     SelectObject(dc, fR); SetTextColor(dc, RGB(235, 240, 240)); RECT t1{ rr.left + 260, rr.top + 14, 690, rr.top + 56 }; DrawTextW(dc, e.when.c_str(), -1, &t1, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, fS); SetTextColor(dc, RGB(170, 200, 205)); std::wstring l2 = e.place + (e.played.empty() ? L"" : L"  ·  " + e.played);
     RECT t2{ rr.left + 260, rr.top + 58, 690, rr.top + 92 }; DrawTextW(dc, l2.c_str(), -1, &t2, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    if (e.autoKept) { RECT t3{ rr.left + 260, rr.top + 94, 690, rr.top + 128 }; SetTextColor(dc, RGB(150, 150, 150)); DrawTextW(dc, L"vor dem letzten Laden automatisch behalten", -1, &t3, DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
-    const wchar_t* lab[3] = { L"LADEN", L"ÜBERSCHREIBEN", L"LÖSCHEN" };
-    for (int k = 0; k < 3; k++) { int id = 10 * (k + 1) + r; bool c = conf && gSaveConfirm == id; GdiButton(dc, RcRowBtn(r, k), c ? L"SICHER?" : lab[k], gSaveHover == id, c, fB); } }
-  if (pages > 1) { if (gSavePage > 0) GdiButton(dc, RcPrev(), L"◀  ZURÜCK", gSaveHover == 3, false, fB); if (gSavePage < pages - 1) GdiButton(dc, RcNext(), L"WEITER  ▶", gSaveHover == 4, false, fB);
-    wchar_t pg[32]; _snwprintf(pg, 32, L"Seite %d von %d", gSavePage + 1, pages); SelectObject(dc, fS); SetTextColor(dc, RGB(170, 180, 185)); RECT pr{ 300, 736, 980, 790 }; DrawTextW(dc, pg, -1, &pr, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+    if (e.autoKept) { RECT t3{ rr.left + 260, rr.top + 94, 690, rr.top + 128 }; SetTextColor(dc, RGB(150, 150, 150)); DrawTextW(dc, Tx(L"vor dem letzten Laden automatisch behalten", L"kept automatically before the last load"), -1, &t3, DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
+    const wchar_t* lab[3] = { Tx(L"LADEN", L"LOAD"), Tx(L"ÜBERSCHREIBEN", L"OVERWRITE"), Tx(L"LÖSCHEN", L"DELETE") };
+    for (int k = 0; k < 3; k++) { int id = 10 * (k + 1) + r; bool c = conf && gSaveConfirm == id; GdiButton(dc, RcRowBtn(r, k), c ? Tx(L"SICHER?", L"SURE?") : lab[k], gSaveHover == id, c, fB); } }
+  if (pages > 1) { if (gSavePage > 0) GdiButton(dc, RcPrev(), Tx(L"◀  ZURÜCK", L"◀  BACK"), gSaveHover == 3, false, fB); if (gSavePage < pages - 1) GdiButton(dc, RcNext(), Tx(L"WEITER  ▶", L"NEXT  ▶"), gSaveHover == 4, false, fB);
+    wchar_t pg[32]; _snwprintf(pg, 32, Tx(L"Seite %d von %d", L"Page %d of %d"), gSavePage + 1, pages); SelectObject(dc, fS); SetTextColor(dc, RGB(170, 180, 185)); RECT pr{ 300, 736, 980, 790 }; DrawTextW(dc, pg, -1, &pr, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
   GdiFlush(); UploadDib(d, gSaveTex, kPanW, kPanH, bits, 245);
   SelectObject(dc, oldF); DeleteObject(fT); DeleteObject(fB); DeleteObject(fR); DeleteObject(fS); SelectObject(dc, oldB); DeleteObject(bm); DeleteDC(dc);
   gSaveUiDirty = false;
@@ -163,10 +173,10 @@ static void DrawItemAnimated(IDirect3DDevice9* d, IDirect3DTexture9* tex, float 
   float g = 0.02f * k, w = u1 - u0, h = v1 - v0, du = w * g * 0.5f, dv = h * g * 0.9f, shift = -w * 0.004f * k;
   DrawTexQuad(d, tex, u0 - du + shift, v0 - dv, u1 + du + shift, v1 + dv);
 }
-static void BuildSaveButton(IDirect3DDevice9* d, bool hover) { BuildMenuItem(d, gSaveBtnTex, L"SPIELST\u00C4NDE", hover); gSaveBtnHover = hover; }
+static void BuildSaveButton(IDirect3DDevice9* d, bool hover) { BuildMenuItem(d, gSaveBtnTex, Tx(L"SPIELST\u00C4NDE", L"SAVES"), hover); gSaveBtnHover = hover; }
 static void DrawSnapItem(IDirect3DDevice9* d) {
   if (!gBtnShown) return; bool hover = S->ptrHit && BtnHit(S->ptrU, S->ptrV); int deg = gSnapDeg;
-  if (!gSnapItemTex || deg != gSnapItemDeg || (int)hover != gSnapItemHover) { wchar_t t[64]; if (deg) _snwprintf(t, 64, L"DREHEN IN SCHRITTEN: %d\u00B0", deg); else wcscpy(t, L"DREHEN IN SCHRITTEN: AUS"); BuildMenuItem(d, gSnapItemTex, t, hover); gSnapItemDeg = deg; gSnapItemHover = hover; }
+  if (!gSnapItemTex || deg != gSnapItemDeg || (int)hover != gSnapItemHover) { wchar_t t[64]; if (deg) _snwprintf(t, 64, Tx(L"DREHEN IN SCHRITTEN: %d\u00B0", L"SNAP TURN: %d\u00B0"), deg); else wcscpy(t, Tx(L"DREHEN IN SCHRITTEN: AUS", L"SNAP TURN: OFF")); BuildMenuItem(d, gSnapItemTex, t, hover); gSnapItemDeg = deg; gSnapItemHover = hover; }
   if (gSnapItemTex) DrawTexQuadSkew(d, gSnapItemTex, kBtnU0, kBtnV0, kBtnU1, kBtnV1, 0.0024f);
 }
 static float RateV0() { return kBtnV0 + (kBtnV1 - kBtnV0) * 1.25f; }
@@ -176,7 +186,7 @@ static bool RateHit(float u, float v) { return RateShown() && u >= kBtnU0 && u <
 static void DrawRateItem(IDirect3DDevice9* d) {
   if (S) S->refreshWant = (uint32_t)gRefreshHz;
   if (!RateShown()) return; bool hover = S->ptrHit && RateHit(S->ptrU, S->ptrV); int hz = gRefreshHz;
-  if (!gRateItemTex || hz != gRateItemHz || (int)hover != gRateItemHover) { wchar_t t[64]; if (hz) _snwprintf(t, 64, L"BILDRATE: %d HZ", hz); else wcscpy(t, L"BILDRATE: STANDARD"); BuildMenuItem(d, gRateItemTex, t, hover); gRateItemHz = hz; gRateItemHover = hover; }
+  if (!gRateItemTex || hz != gRateItemHz || (int)hover != gRateItemHover) { wchar_t t[64]; if (hz) _snwprintf(t, 64, Tx(L"BILDRATE: %d HZ", L"REFRESH RATE: %d HZ"), hz); else wcscpy(t, Tx(L"BILDRATE: STANDARD", L"REFRESH RATE: DEFAULT")); BuildMenuItem(d, gRateItemTex, t, hover); gRateItemHz = hz; gRateItemHover = hover; }
   if (gRateItemTex) DrawTexQuadSkew(d, gRateItemTex, kBtnU0, RateV0(), kBtnU1, RateV1(), 0.0024f);
 }static void DrawTexQuad(IDirect3DDevice9* d, IDirect3DTexture9* tex, float u0, float v0, float u1, float v1) {
   IDirect3DSurface9* bb = nullptr; if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb) return;
@@ -211,13 +221,13 @@ static int ActiveSlot() { int best = 0; ULONGLONG bt = 0; for (int s = 0; s < 3;
 static void StartSave(const std::wstring& target) {
   if (gSaveWaitUntil) return;
   for (int s = 0; s < 3; s++) gSavePre[s] = FileTime(SaveDataDir() + L"\\SaveSlot" + std::to_wstring(s) + L"\\SPCheckpoint0.sav");
-  gSaveTarget = target; gSaveWaitUntil = GetTickCount() + 6000; gPendSaveSlot = -1; SaveStatus(L"Speichert …");
+  gSaveTarget = target; gSaveWaitUntil = GetTickCount() + 6000; gPendSaveSlot = -1; SaveStatus(Tx(L"Speichert …", L"Saving …"));
 }
 static void DoLoad(const SaveEntry& e) {
   int slot = e.slot; std::wstring dst = SaveDataDir() + L"\\SaveSlot" + std::to_wstring(slot);
   bool ok = CopyFileW((e.dir + L"\\SPCheckpoint0.sav").c_str(), (dst + L"\\SPCheckpoint0.sav").c_str(), FALSE) && CopyFileW((e.dir + L"\\Description").c_str(), (dst + L"\\Description").c_str(), FALSE);
-  if (!ok) { SaveStatus(L"Laden ging nicht: Dateien konnten nicht kopiert werden"); LoadSaveList(); return; }
-  Log("save list: loading %ls into slot %d", e.dir.substr(e.dir.find_last_of(L'\\') + 1).c_str(), slot);
+  if (!ok) { SaveStatus(Tx(L"Laden ging nicht: Dateien konnten nicht kopiert werden", L"Loading failed: the files could not be copied")); LoadSaveList(); return; }
+  Log("save list: loading %ls into slot %d", e.dir.substr(e.dir.find_last_of(L'\\') + 1).c_str(), slot);  gLoadSlot = slot; gPendLoad = true; gPauseMenuUp = false; gSaveUiOpen = false; gSaveConfirm = 0; LoadSaveList();
 }
 static void SaveClick(float u, float v) {
   int id = PanelHit(u, v); DWORD now = GetTickCount();
@@ -232,14 +242,14 @@ static void SaveClick(float u, float v) {
     gSaveConfirm = 0; SaveEntry e = gSaves[i];
     if (k == 0) DoLoad(e);
     else if (k == 1) StartSave(e.dir);
-    else { DeleteFileW((e.dir + L"\\SPCheckpoint0.sav").c_str()); DeleteFileW((e.dir + L"\\Description").c_str()); DeleteFileW((e.dir + L"\\thumb.bmp").c_str()); DeleteFileW((e.dir + L"\\info.txt").c_str()); RemoveDirectoryW(e.dir.c_str()); SaveStatus(L"Gelöscht"); LoadSaveList(); }
+    else { DeleteFileW((e.dir + L"\\SPCheckpoint0.sav").c_str()); DeleteFileW((e.dir + L"\\Description").c_str()); DeleteFileW((e.dir + L"\\thumb.bmp").c_str()); DeleteFileW((e.dir + L"\\info.txt").c_str()); RemoveDirectoryW(e.dir.c_str()); SaveStatus(Tx(L"Gelöscht", L"Deleted")); LoadSaveList(); }
     gSaveUiDirty = true; }
 }
 static void DrawSceneHint(IDirect3DDevice9* d) {
   if (!S || S->mode != MODE_SCREEN || gInPause || gMenuOpen) return;
-  if (gForceScreen && !gSceneHint) { if (!gForceTex) BuildMenuItem(d, gForceTex, L"LEINWAND: BEIDE STICKS 3 SEK. HALTEN = 3D", false); if (gForceTex) DrawTexQuad(d, gForceTex, 0.2f, 0.03f, 0.8f, 0.091f); return; }
+  if (gForceScreen && !gSceneHint) { if (!gForceTex) BuildMenuItem(d, gForceTex, Tx(L"LEINWAND: BEIDE STICKS 3 SEK. HALTEN = 3D", L"SCREEN: HOLD BOTH STICKS 3 SEC = 3D"), false); if (gForceTex) DrawTexQuad(d, gForceTex, 0.2f, 0.03f, 0.8f, 0.091f); return; }
   if (!gSceneHint) return;
-  if (!gHintTex) BuildMenuItem(d, gHintTex, L"SZENE VORBEI? RECHTER TRIGGER: 3D", false);
+  if (!gHintTex) BuildMenuItem(d, gHintTex, Tx(L"SZENE VORBEI? RECHTER TRIGGER: 3D", L"SCENE OVER? RIGHT TRIGGER: 3D"), false);
   if (gHintTex) DrawTexQuad(d, gHintTex, 0.22f, 0.03f, 0.78f, 0.091f);
 }
 static void SaveMenuFrame(IDirect3DDevice9* d) {
@@ -252,8 +262,8 @@ static void SaveMenuFrame(IDirect3DDevice9* d) {
     if (got >= 0) { Sleep(30);
       bool over = !gSaveTarget.empty(); std::wstring dir = over ? gSaveTarget : NewEntryDir(false);
       bool ok = CopySlotTo(got, dir, false); WriteThumb(d, dir + L"\\thumb.bmp"); gSaveWaitUntil = 0;
-      SaveStatus(ok ? (over ? L"Überschrieben" : L"Gespeichert") : L"Speichern ging nicht: Dateien konnten nicht kopiert werden"); if (!over) gSavePage = 0; LoadSaveList(); }
-    else if ((int32_t)(now - gSaveWaitUntil) > 0) { gSaveWaitUntil = 0; SaveStatus(L"Das Spiel hat hier nicht gespeichert (etwa im Kampf oder in einer Szene). Bitte woanders versuchen."); }
+      SaveStatus(ok ? (over ? Tx(L"Überschrieben", L"Overwritten") : Tx(L"Gespeichert", L"Saved")) : Tx(L"Speichern ging nicht: Dateien konnten nicht kopiert werden", L"Saving failed: the files could not be copied")); if (!over) gSavePage = 0; LoadSaveList(); }
+    else if ((int32_t)(now - gSaveWaitUntil) > 0) { gSaveWaitUntil = 0; SaveStatus(Tx(L"Das Spiel hat hier nicht gespeichert (etwa im Kampf oder in einer Szene). Bitte woanders versuchen.", L"The game did not save here (for example in a fight or a scene). Please try somewhere else.")); }
   }
   if (gSaveUiOpen && (!S || S->mode != MODE_SCREEN || !gInPause)) { gSaveUiOpen = false; gSaveConfirm = 0; }
   if (SaveBtnShown()) { bool hover = S->ptrHit && SaveBtnHit(S->ptrU, S->ptrV); if (!gSaveBtnTex || (int)hover != gSaveBtnHover) BuildSaveButton(d, hover); if (gSaveBtnTex) DrawTexQuadSkew(d, gSaveBtnTex, kSbU0, kSbV0, kSbU1, kSbV1, 0.0024f); }
