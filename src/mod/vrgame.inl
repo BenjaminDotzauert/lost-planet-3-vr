@@ -129,6 +129,7 @@ static uint8_t* gHeadOffMesh; static void ShowHead();
 static volatile bool gDirectorCam, gCinHold; static DWORD gRigChangeAt; static DWORD gDirectorAt, gCinSceneAt;
 static volatile bool gMashMove, gLedgeMove; static DWORD gLedgeAt; static volatile bool gQteMove; static const char* gQteName; static volatile bool gScenePlay, gSceneRaw, gSceneHint; static DWORD gKillAt;
 static uint8_t* gGrenWarnFn;
+static volatile bool gHeadFollowMove; static uint32_t gAimRetMask;
 static volatile bool gThermalMove, gWinchedMove;
 static volatile bool gNoPointer, gRepairMove, gStruggleMove, gEnterRigMove, gAnimMove, gRigToolMove, gTwistMove; static int gHeadName; static volatile float gAnimBack = 20.f; static volatile bool gAnimViewBack;
 static std::vector<uint8_t*> gMoveStart, gMoveEnd; static int oMoveOwner = -1, oRotation = -1, oPlayerInput = -1, oUsingPad = -1; static uint32_t mUsingPad; static uint8_t* gSetPadFn; static int oIgnoreLook = -1;
@@ -912,6 +913,7 @@ static void NoteMove(void* self, bool started) {
     if (started && !skip) { gQteMove = true; gQteName = n; } else if (!started && n == gQteName) { gQteMove = false; gQteName = nullptr; } }
   if (started && gSceneRaw && !gScenePlay && (strstr(n, "PlayerVSDrill") || strstr(n, "ForkArmGrab") || strstr(n, "WinchArmFire") || strstr(n, "WeaponReload") || strstr(n, "VSShield"))) { gScenePlay = true; gCinHold = false; Log("scene: the player plays (%s), back to 3D", n); }
   if (strstr(n, "ForkArmGrab_Kill")) gKillAt = GetTickCount() | 1;
+  if (strstr(n, "IssStruggle")) { if (started != gHeadFollowMove) Log("soldier fight: %s", started ? "floating screen, knife aim always on the weak point" : "over"); gHeadFollowMove = started; }
   if (strstr(n, "Winched")) { if (started != gWinchedMove) Log("winch: %s", started ? "on an enemy, left stick click = taser" : "off"); gWinchedMove = started; }
   if (strstr(n, "ThermalPost")) { if (started != gThermalMove) Log("thermal post: %s", started ? "floating screen" : "done"); gThermalMove = started; }
   else if (strstr(n, "Repair")) gRepairMove = started;
@@ -965,7 +967,7 @@ static void OnViewPoint(uint8_t* pc, uint8_t* parms) {
       if (pendWeap && Alive(pendWeap) && F.setHidden) CallFn(pendWeap, F.setHidden, h);
       Log("character replaced: body and weapon of the old one hidden again"); }
     if (pawn) pendPawn = pendBody = pendWeap = pendCls = nullptr; }
-  if (pawn != gLastPawn) { if (pawn && !gLastPawn && S) { S->recenterReq++; Log("level start: recentre"); gLevelStartAt = GetTickCount(); gLoadPauseArmed = true; gLoadPauseSeen = false; gQteMove = false; gQteName = nullptr; if (gCinHold) { gCinHold = false; Log("cutscene: hold from before the level start dropped"); } gAaAt = GetTickCount() + 1000; gAaLeft = 3; gPpFx.clear(); gPpCursor = 0; } gLastPawn = pawn; gHiddenN = 0; gLoggedComps = false; gHideTick = 0; gWeaponMesh = nullptr; gRigOn = false; gRigMesh = nullptr; gRigTry = nullptr; gFastTravelZone = false; gSnowFull = true; gThermalMove = gWinchedMove = gLedgeMove = gMashMove = gRepairMove = gStruggleMove = gEnterRigMove = gAnimMove = gRigToolMove = gTwistMove = false; gAimPawn = nullptr; gHeadOff = -1.f; gHeadMeasureFor = nullptr; gHudFull = true; }
+  if (pawn != gLastPawn) { if (pawn && !gLastPawn && S) { S->recenterReq++; Log("level start: recentre"); gLevelStartAt = GetTickCount(); gLoadPauseArmed = true; gLoadPauseSeen = false; gQteMove = false; gQteName = nullptr; if (gCinHold) { gCinHold = false; Log("cutscene: hold from before the level start dropped"); } gAaAt = GetTickCount() + 1000; gAaLeft = 3; gPpFx.clear(); gPpCursor = 0; } gLastPawn = pawn; gHiddenN = 0; gLoggedComps = false; gHideTick = 0; gWeaponMesh = nullptr; gRigOn = false; gRigMesh = nullptr; gRigTry = nullptr; gFastTravelZone = false; gSnowFull = true; gHeadFollowMove = gThermalMove = gWinchedMove = gLedgeMove = gMashMove = gRepairMove = gStruggleMove = gEnterRigMove = gAnimMove = gRigToolMove = gTwistMove = false; gAimPawn = nullptr; gHeadOff = -1.f; gHeadMeasureFor = nullptr; gHudFull = true; }
   {
     uint8_t* vtNow = nullptr; if (oVT >= 0) Rd(pc + oVT, vtNow);
     bool scene = (bits & cinMask) || (vtNow && vtNow != pawn); gSceneRaw = scene; if (!scene || (vtNow && vtNow != pawn)) gScenePlay = false; { static DWORD flagOnly; static bool afterKill; bool fo = scene && !gScenePlay && !(vtNow && vtNow != pawn) && pawn;
@@ -982,7 +984,7 @@ static void OnViewPoint(uint8_t* pc, uint8_t* parms) {
     if (gLoadPauseArmed && pawn) { DWORD since = GetTickCount() - gLevelStartAt; if (pauser) gLoadPauseSeen = true; else if (gLoadPauseSeen || since > 5000) gLoadPauseArmed = false; if (since > 30000) gLoadPauseArmed = false; }
     static DWORD slowAt; { static DWORD prevV; DWORD nv = GetTickCount(); if (firstInFrame) { if (prevV && nv - prevV > 80) slowAt = nv; prevV = nv; } }
     bool loadPause = gLoadPauseArmed && pauser && pawn && !gPauseMenuUp && !gMenuOpen && (!slowAt || GetTickCount() - slowAt > 1500);
-    bool st = pawn && (!pauser || loadPause) && !gForceScreen && !gRepairMove && !gThermalMove && !gLedgeMove && !gDirectorCam && !gCinHold && !gEnterRigMove && !gMenuOpen && (gStruggleMove || (!scene && !outside));
+    bool st = pawn && (!pauser || loadPause) && !gForceScreen && !gRepairMove && !gThermalMove && !gLedgeMove && !gDirectorCam && !gCinHold && !gEnterRigMove && !gMenuOpen && !gHeadFollowMove && (gStruggleMove || (!scene && !outside));
     { static int lastSt = -1; if ((int)st != lastSt) { lastSt = (int)st; Log("view %s: pawn %d pause %d (load pause %d, pause menu %d) menu %d scene %d outside %d cutscene hold %d Rig move %d repair %d thermal %d ledge %d guided %d forced %d", st ? "3D" : "screen", pawn ? 1 : 0, pauser ? 1 : 0, (int)loadPause, (int)gPauseMenuUp, (int)gMenuOpen, (int)scene, (int)outside, (int)gCinHold, (int)gEnterRigMove, (int)gRepairMove, (int)gThermalMove, (int)gLedgeMove, (int)gDirectorCam, (int)gForceScreen); } }
     gNoPointer = pawn && (!pauser || loadPause) && !gMenuOpen && !(bits & cinMask);
     if (pawn && !pauser && firstInFrame && oPlayerInput >= 0 && oUsingPad >= 0 && mUsingPad) { uint8_t* in = nullptr; Rd(pc + oPlayerInput, in); uint32_t v = 0; if (in && Rd(in + oUsingPad, v) && !(v & mUsingPad)) { static int lg; if (lg++ < 5) Log("button pictures back to the pad"); *(uint32_t*)(in + oUsingPad) = v | mUsingPad; if (gSetPadFn) { int a[4] = { 1, 0, 0, 0 }; CallFn(in, gSetPadFn, a); } } }
@@ -1092,8 +1094,14 @@ static void OnViewPoint(uint8_t* pc, uint8_t* parms) {
         static float lastG; static DWORD tG; if (fabsf(g - lastG) > 5.f && GetTickCount() - tG > 2000) { tG = GetTickCount(); Log("eye height: game now %.0f (measured at %.0f), view %.0f", g, gHeadRef, eyeH); } lastG = g; } }
     eyeH = kFixedEyeH;
     base = { loc[0], loc[1], loc[2] + eyeH };
+    { V3 hb; static V3 hs; static bool hHave; static uint32_t hStep; static double hT;
+      if (!gHeadFollowMove) hHave = false;
+      if (gHeadFollowMove && HeadBonePos(pawn, hb)) { if (gStepId != hStep || !hHave) { hStep = gStepId; double nt = Now(); float ddx = hb.x - hs.x, ddy = hb.y - hs.y, ddz = hb.z - hs.z;
+          if (!hHave || ddx * ddx + ddy * ddy + ddz * ddz > 150.f * 150.f || nt - hT > 500.0) hs = hb; else { float k = 1.f - expf(-(float)(nt - hT) / 150.f); hs.x += ddx * k; hs.y += ddy * k; hs.z += ddz * k; }
+          hT = nt; hHave = true; }
+        base = hs; } else
     if (gStruggleMove || gAnimViewBack) { V3 bk = YawBy({ -gAnimBack, 0.f, 0.f }, Y2R(gBaseYaw));
-      base.x += bk.x; base.y += bk.y; }
+      base.x += bk.x; base.y += bk.y; } }
     { static float sz; static double tz; static uint32_t zStep; static bool zHave; double nt = Now();
       if (gStepId != zStep || !zHave) { zStep = gStepId;
         if (!zHave || fabsf(base.z - sz) > 60.f || nt - tz > 500.0) sz = base.z; else sz += (base.z - sz) * (1.f - expf(-(float)(nt - tz) / 60.f));
@@ -1486,13 +1494,17 @@ static void __fastcall HkPI(void* self, void* edx, void* stack, void* result) {
       if (v) { if (v != gOptView) Log("options page in front: %d", v); gOptView = v; optSelf = self; } else if (self != optSelf && gOptView) { gOptView = 0; Log("options page left"); } }
     else if ((nd == gOptClosedFn || nd == gOptCtrlClosedFn) && self == optSelf && gOptView) { gOptView = 0; Log("options page closed"); } }
   gModPI += Now() - tPI;
+  if (gStruggleMove && oNode >= 0 && !gChkAimFns.empty() && std::binary_search(gChkAimFns.begin(), gChkAimFns.end(), *(uint8_t**)((uint8_t*)stack + oNode))) { uint8_t* loc = nullptr; Rd((uint8_t*)stack + oNode + 12, loc);
+    if (loc) { float bone[2] = {}, aimNow[2] = {}; if (Rd(loc + 0x60, bone) && Rd(loc + 0x54, aimNow) && (fabsf(bone[0]) > 1.f || fabsf(bone[1]) > 1.f)) { ((float*)(loc + 0x54))[0] = bone[0]; ((float*)(loc + 0x54))[1] = bone[1];
+        static int lg; if (lg < 5 && (fabsf(aimNow[0] - bone[0]) > 20.f || fabsf(aimNow[1] - bone[1]) > 20.f)) { lg++; Log("knife aim: cross moved from %.0f %.0f onto the weak point %.0f %.0f", aimNow[0], aimNow[1], bone[0], bone[1]); } } } }
   oPI(self, edx, stack, result);
   ModClock mcPI(gModPI);
   if (oNode >= 0 && !gChkAimFns.empty() && std::binary_search(gChkAimFns.begin(), gChkAimFns.end(), *(uint8_t**)((uint8_t*)stack + oNode))) { uint8_t* loc = nullptr; Rd((uint8_t*)stack + oNode + 12, loc);
     if (loc) { float aim[2] = {}, bone[2] = {}, cen[2] = {}; Rd(loc + 0x54, aim); Rd(loc + 0x60, bone); Rd(loc + 0x84, cen);
       if (fabsf(cen[0]) < 1.f || fabsf(cen[1]) < 1.f) { cen[0] = gBigW ? gBigW * 0.5f : 1472.f; cen[1] = gBigSide ? gBigSide * 0.5f : 828.f; }
       { gStabDX = (bone[0] - aim[0]) / cen[0]; gStabDY = (bone[1] - aim[1]) / cen[1]; gStabAt = GetTickCount();
-        static DWORD tl; static int n; if (GetTickCount() - tl > 500 && n < 3) { tl = GetTickCount(); n++; Log("knife aim: weak point %.0f %.0f, aim %.0f %.0f, centre %.0f %.0f", bone[0], bone[1], aim[0], aim[1], cen[0], cen[1]); } } } }
+        static DWORD tl; static int n; if (GetTickCount() - tl > 500 && n < 3) { tl = GetTickCount(); n++; Log("knife aim: weak point %.0f %.0f, aim %.0f %.0f, centre %.0f %.0f", bone[0], bone[1], aim[0], aim[1], cen[0], cen[1]); } } }
+    if (gStruggleMove && gAimRetMask && result) { uint32_t before = *(uint32_t*)result; *(uint32_t*)result |= gAimRetMask; static int lg; if (lg < 5 && !(before & gAimRetMask)) { lg++; Log("knife aim: out of range, counted as in range"); } } }
   if (oNode >= 0 && gPlayerInputFn && oATurn >= 0 && (int32_t)(gSnapPulseUntil - GetTickCount()) > 0 && *(uint8_t**)((uint8_t*)stack + oNode) == gPlayerInputFn) {
     float* at = (float*)((uint8_t*)self + oATurn); static int lg; if (lg++ < 4) Log("snap turn: aTurn %.1f", *at); *at *= gSnapBoost; }
   if (oNode >= 0 && F.showCursor && !gCursorBusy && *(uint8_t**)((uint8_t*)stack + oNode) == F.showCursor) { gCursorShows++; gCursorBusy = true; int a[1] = { 0 }; CallFn(self, F.showCursor, a); gCursorBusy = false; }
@@ -1597,6 +1609,8 @@ static bool InstallEngineHooks() {
   gCamRotInFn = FindByPath("Function", "SPCamera.SPPlayerCameraManager.SetCameraRotationInput"); gChkAimFn = FindByPath("Function", "LostPlanetGame.LPSP_StruggleAim.CheckAimingInRange");
   for (int i = 0; i < gObjects->num; i++) { uint8_t* o = Obj(i); if (o && ObjClass(o) == gFnClass && !strcmp(ObjName(o), "CheckAimingInRange")) gChkAimFns.push_back(o); }
   std::sort(gChkAimFns.begin(), gChkAimFns.end()); Log("knife aim: %d aim checks found", (int)gChkAimFns.size());
+  if (uint8_t* rv = FindByPath("BoolProperty", "LostPlanetGame.LPSP_StruggleAim.CheckAimingInRange.ReturnValue")) { for (int k = oPropOff + 4; k < oPropOff + 0x20; k += 4) { uint32_t v = 0; Rd(rv + k, v); if (v && !(v & (v - 1))) { gAimRetMask = v; break; } } }
+  Log("knife aim: answer of the check %s (mask 0x%x)", gAimRetMask ? "found, fights count as in range" : "not found, aim help only", gAimRetMask);
   gLoadNamedFn = FindByPath("Function", "SPEngine.SPPlayerController.LoadCheckpointNamed"); gCpTravelFn = FindByPath("Function", "SPEngine.SPPlayerController.StartCheckpointTravel");
   gPauseStartFn = FindByPath("Function", "LostPlanetGame.LPGFxMoviePlayerPauseMenu.Start"); gPauseCloseFn = FindByPath("Function", "LostPlanetGame.LPGFxMoviePlayerPauseMenu.PauseMenuClose");
   gSaveCpFn = FindByPath("Function", "SPEngine.SPPlayerController.SaveCheckpoint"); gSaveCpWorkFn = FindByPath("Function", "SPEngine.SPPlayerController.SaveCheckpointWorker"); gClientLoadCpFn = FindByPath("Function", "SPEngine.SPPlayerController.ClientLoadCheckpoint"); gStartCpLoadFn = FindByPath("Function", "SPEngine.SPPlayerController.StartCheckpointLoad");

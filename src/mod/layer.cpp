@@ -899,16 +899,17 @@ static DWORD WINAPI HkXGet(DWORD user, XINPUT_STATE* st) {
       if (!menuMode && gSnapActive) rxOut = 0.f;
       if (!menuMode && (int32_t)(gSnapPulseUntil - GetTickCount()) > 0) rxOut = gSnapPulseDir;
       float ryOut = ry;
-      if (!menuMode && gStruggleMove && GetTickCount() - gStabAt < 250) {
+      if ((!menuMode || gHeadFollowMove) && gStruggleMove && GetTickCount() - gStabAt < 250) {
         static float sx = 1.f, sy = 1.f, lastDx, lastDy; static int worseX, worseY; static DWORD tChk, lastSeen; float dx = gStabDX, dy = gStabDY;
         if (GetTickCount() - lastSeen > 3000) { sx = sy = 1.f; worseX = worseY = 0; tChk = 0; } lastSeen = GetTickCount();
         static float smx, smy, pvx, pvy; static DWORD tSm; if (GetTickCount() - tSm > 300) { smx = dx; smy = dy; pvx = dx; pvy = dy; } tSm = GetTickCount();
         static float vx, vy; static DWORD lastStab; if (gStabAt != lastStab) { lastStab = gStabAt; smx += (dx - smx) * 0.25f; smy += (dy - smy) * 0.25f; vx = smx - pvx; vy = smy - pvy; pvx = smx; pvy = smy; }
         dx = smx; dy = smy;
         auto pullD = [](float d, float v) { float o = d * 6.f + v * 30.f; if (o > 1.f) o = 1.f; if (o < -1.f) o = -1.f; if (fabsf(d) > 0.04f && fabsf(o) < 0.35f && o * d > 0) o = d < 0 ? -0.35f : 0.35f; if (fabsf(d) <= 0.008f) o = 0.f; return o; };
-        rxOut += pullD(dx, vx) * sx; ryOut += -pullD(dy, vy) * sy; if (rxOut > 1.f) rxOut = 1.f; if (rxOut < -1.f) rxOut = -1.f; if (ryOut > 1.f) ryOut = 1.f; if (ryOut < -1.f) ryOut = -1.f;
-        DWORD tn = GetTickCount(); if (tn - tChk > 200) { if (tChk) { if (fabsf(dx) > 0.02f && fabsf(dx) > fabsf(lastDx) + 0.01f) { if (++worseX >= 6 && fabsf(rx) < 0.2f) { sx = -sx; worseX = 0; Log("knife aim help: left-right turned round"); } } else worseX = 0;
-            if (fabsf(dy) > 0.02f && fabsf(dy) > fabsf(lastDy) + 0.01f) { if (++worseY >= 6 && fabsf(ry) < 0.2f) { sy = -sy; worseY = 0; Log("knife aim help: up-down turned round"); } } else worseY = 0; } lastDx = dx; lastDy = dy; tChk = tn; } }
+        if (gHeadFollowMove) { rxOut = pullD(dx, vx) * sx; ryOut = -pullD(dy, vy) * sy; }
+        else { rxOut += pullD(dx, vx) * sx; ryOut += -pullD(dy, vy) * sy; } if (rxOut > 1.f) rxOut = 1.f; if (rxOut < -1.f) rxOut = -1.f; if (ryOut > 1.f) ryOut = 1.f; if (ryOut < -1.f) ryOut = -1.f;
+        DWORD tn = GetTickCount(); if (tn - tChk > 200) { if (tChk) { if (fabsf(dx) > 0.02f && fabsf(dx) > fabsf(lastDx) + 0.01f) { if (++worseX >= (gHeadFollowMove ? 3 : 6) && fabsf(rx) < 0.2f) { sx = -sx; worseX = 0; Log("knife aim help: left-right turned round"); } } else worseX = 0;
+            if (fabsf(dy) > 0.02f && fabsf(dy) > fabsf(lastDy) + 0.01f) { if (++worseY >= (gHeadFollowMove ? 3 : 6) && fabsf(ry) < 0.2f) { sy = -sy; worseY = 0; Log("knife aim help: up-down turned round"); } } else worseY = 0; } lastDx = dx; lastDy = dy; tChk = tn; } }
       g.sThumbRX = Ax(rxOut); g.sThumbRY = Ax(ryOut); }
     static DWORD manualAt; if (fabsf(ry) >= 0.2f) manualAt = GetTickCount();
     if (!menuMode && !gStruggleMove && gRigPitchOn && GetTickCount() - gRigPitchAt < 200 && fabsf(ry) < 0.2f) {
