@@ -11,6 +11,7 @@ In die Datei kommt nur eine Zahl. Die Änderung wirkt beim nächsten Spielstart.
 | `lp3vr-resolution.txt` | Spielauflösung in Prozent von 1440 Zeilen (120 = 1728 Zeilen) | 120 | 80 bis 200 oder `auto` (Regler im Installer: 100 bis 200, Knopf „Auto“) |
 | `lp3vr-texturepool.txt` | Texturspeicher des Spiels in MB | 2000 | 256 bis 6000 |
 | `lp3vr-sharpen.txt` | Schärfe des 3D-Bildes (Kommazahl mit Punkt, z. B. 1.15) | 1.0 | 0 (aus) bis 1.25 |
+| `lp3vr-hands.txt` | Linkshänder: `weapon=left` (Waffe in der linken Hand) und/oder `sticks=swap` (Sticks und Tasten getauscht). Wirkt nach 2 Sekunden, auch im Spiel. | rechtshändig | Schalter unten im Installer |
 
 Eine weitere Datei liegt nicht im Spielordner, sondern unter `%LOCALAPPDATA%\LP3VR\`:
 

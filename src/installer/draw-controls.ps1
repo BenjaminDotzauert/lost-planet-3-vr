@@ -90,7 +90,7 @@ Label 40 90 $false (L 'Linker Stick' 'Left stick') @((L 'Laufen' 'Walk'), (L 'Kl
 Label 40 215 $false 'Y' @((L 'Waffe wechseln' 'Switch weapon')) (470 - 60 - 24) (330 - 42)
 Label 40 290 $false 'X' @((L 'Nachladen' 'Reload')) (470 - 25 - 24) (330 - 2)
 Label 40 360 $false (L 'Menütaste' 'Menu button') @((L 'kurz: Pause' 'short: pause'), (L 'lang: Karte' 'long: map')) (470 - 1) (330 + 36)
-Label 40 455 $false (L 'Linker Trigger' 'Left trigger') @((L 'Zielen über Kimme und Korn' 'Aim down sights'), (L 'im Mech: linker Arm' 'in the Rig: left arm')) (470 + 140) (330 + 110)
+Label 40 455 $false (L 'Linker Trigger' 'Left trigger') @((L 'Zielfernrohr (2-fach)' 'Scope (2x)'), (L 'im Mech: linker Arm' 'in the Rig: left arm')) (470 + 140) (330 + 110)
 Label 40 560 $false (L 'Linker Griff' 'Left grip') @((L 'Greifhaken' 'Grappling hook'), (L 'im Mech: Winde / Greifarm' 'in the Rig: winch / claw')) (470 + 68) (330 + 193)
 # right hand
 Label 1360 90 $true (L 'Rechter Stick' 'Right stick') @((L 'Drehen' 'Turn'), (L 'Klick: Nahkampf' 'Click: melee')) (930 - 55) (330 - 80)
@@ -101,7 +101,7 @@ Label 1360 520 $true (L 'Rechter Griff' 'Right grip') @((L 'Granate werfen' 'Thr
 $sfc = New-Object Drawing.StringFormat; $sfc.Alignment = 'Center'
 $g.DrawString((L 'Linke Hand' 'Left hand'), $fName, $bInk, (New-Object Drawing.RectangleF(320, 740, 300, 30)), $sfc)
 $g.DrawString((L 'Rechte Hand' 'Right hand'), $fName, $bInk, (New-Object Drawing.RectangleF(780, 740, 300, 30)), $sfc)
-$g.DrawString((L 'Die Waffe folgt dem rechten Controller. Die linke Hand greift sie ab etwa 10 cm.' 'The weapon follows the right controller. The left hand grabs it from about 10 cm.'), $fAct, $bQuiet, (New-Object Drawing.RectangleF(200, 772, 1000, 28)), $sfc)
+$g.DrawString((L 'Die Waffe folgt dem rechten Controller, die linke Hand greift sie ab etwa 10 cm. Linkshänder: im Installer umschaltbar.' 'The weapon follows the right controller, the left hand grabs it from about 10 cm. Left-handed: switch in the installer.'), $fAct, $bQuiet, (New-Object Drawing.RectangleF(40, 772, 1320, 28)), $sfc)
 
 # combinations
 $box = New-Object Drawing.Drawing2D.GraphicsPath; $r = 16; $bx = 40; $by = 812; $bw = 1320; $bh = 160

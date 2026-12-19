@@ -283,10 +283,11 @@ enum { BK_BODY, BK_UP0, BK_LOW0, BK_HAND0, BK_UP1, BK_LOW1, BK_HAND1 };
 static std::vector<char> gRigKind; static std::vector<float> gRigCopy; static int gBoneSh[2], gBoneEl[2], gBoneWr[2], gBoneNeck;
 static V3 gGripP, gDiagGrip; static M3 gGripR;
 static void DefaultGrip() { gGripP = { 7.0f, 10.5f, -7.6f }; gGripR = Mul3(Trans3(QuatM(-0.397f, -0.064f, -0.041f, 0.915f)), QuatM(-0.147f, -0.277f, 0.899f, -0.305f)); }
+static volatile bool gWeaponLeftL;
 static int gBoneAttachL = -1, gBoneMid[2], gBoneThumb[2], gBoneRoll[2][3]; static float gHandK[3] = { 0, 0, 0 };
 static std::vector<char> gRigHeadBone; static volatile float gHeadBack = 8.f;
 static volatile float gTorsoBack = 18.f, gTorsoDown = 25.f;
-static V3 gRigHead, gRigFwd, gRigLeftP; static M3 gRigLeftR; static volatile bool gRigLeftOk; static float gLeftOnGun = 1.f, gRigStretch[2], gRigLeftDist; static int gBoneFinger[4][4], gBoneThumbs[3]; static bool gFingersOk;
+static V3 gRigHead, gRigFwd, gRigLeftP; static M3 gRigLeftR; static volatile bool gRigLeftOk; static float gLeftOnGun = 1.f, gRigStretch[2], gRigLeftDist; static int gBoneFinger[4][4], gBoneThumbs[3]; static bool gFingersOk; static int gBoneFingerR[4][4], gBoneThumbsR[3]; static bool gFingersROk;
 static M3 Turn(V3 axis, float ang) {
   float c = cosf(ang), s = sinf(ang), t = 1 - c; V3 a = axis;
   return { { t * a.x * a.x + c, t * a.x * a.y + s * a.z, t * a.x * a.z - s * a.y }, { t * a.x * a.y - s * a.z, t * a.y * a.y + c, t * a.y * a.z + s * a.x }, { t * a.x * a.z + s * a.y, t * a.y * a.z - s * a.x, t * a.z * a.z + c } };
@@ -368,15 +369,34 @@ static void EditPoseOnce(uint8_t* comp) {
   }
   animOpen += (wantOpen - animOpen) * 0.15f;
   bool lOk = gRigLeftOk; V3 lc = ToComp(gRigLeftP);
-  if (lOk) {
-    if (gHandK[0] == 0.f) {
-      M3 rl = Trans3(R(gBoneWr[0])), rr = Trans3(R(gBoneWr[1]));
-      V3 ml = MApply(rl, Sub(P(gBoneMid[0]), P(gBoneWr[0]))), mr = MApply(rr, Sub(P(gBoneMid[1]), P(gBoneWr[1])));
-      V3 tl = MApply(rl, Sub(P(gBoneThumb[0]), P(gBoneWr[0]))), tr = MApply(rr, Sub(P(gBoneThumb[1]), P(gBoneWr[1])));
-      float sx = ml.x * mr.x + tl.x * tr.x, sy = ml.y * mr.y + tl.y * tr.y, sz = ml.z * mr.z + tl.z * tr.z;
-      gHandK[0] = sx >= 0 ? 1.f : -1.f; gHandK[1] = sy >= 0 ? 1.f : -1.f; gHandK[2] = sz >= 0 ? 1.f : -1.f;
-      if (gHandK[0] * gHandK[1] * gHandK[2] > 0) { float ax0 = fabsf(sx), ay0 = fabsf(sy), az0 = fabsf(sz); if (ax0 <= ay0 && ax0 <= az0) gHandK[0] = -gHandK[0]; else if (ay0 <= az0) gHandK[1] = -gHandK[1]; else gHandK[2] = -gHandK[2]; }
-    }
+  if (gHandK[0] == 0.f) {
+    M3 rl = Trans3(R(gBoneWr[0])), rr = Trans3(R(gBoneWr[1]));
+    V3 ml = MApply(rl, Sub(P(gBoneMid[0]), P(gBoneWr[0]))), mr = MApply(rr, Sub(P(gBoneMid[1]), P(gBoneWr[1])));
+    V3 tl = MApply(rl, Sub(P(gBoneThumb[0]), P(gBoneWr[0]))), tr = MApply(rr, Sub(P(gBoneThumb[1]), P(gBoneWr[1])));
+    float sx = ml.x * mr.x + tl.x * tr.x, sy = ml.y * mr.y + tl.y * tr.y, sz = ml.z * mr.z + tl.z * tr.z;
+    gHandK[0] = sx >= 0 ? 1.f : -1.f; gHandK[1] = sy >= 0 ? 1.f : -1.f; gHandK[2] = sz >= 0 ? 1.f : -1.f;
+    if (gHandK[0] * gHandK[1] * gHandK[2] > 0) { float ax0 = fabsf(sx), ay0 = fabsf(sy), az0 = fabsf(sz); if (ax0 <= ay0 && ax0 <= az0) gHandK[0] = -gHandK[0]; else if (ay0 <= az0) gHandK[1] = -gHandK[1]; else gHandK[2] = -gHandK[2]; }
+  }
+  auto MirM = [&](const M3& f) { return M3{ { f.x.x * gHandK[0], -f.x.y * gHandK[0], f.x.z * gHandK[0] }, { f.y.x * gHandK[1], -f.y.y * gHandK[1], f.y.z * gHandK[1] }, { f.z.x * gHandK[2], -f.z.y * gHandK[2], f.z.z * gHandK[2] } }; };
+  if (gWeaponLeftL) {
+    M3 gunT = Trans3(wantC);
+    auto MirP = [&](V3 p) { V3 r = MApply(gunT, Sub(p, wantPc)); r.y = -r.y; V3 q = MApply(wantC, r); return V3{ wantPc.x + q.x, wantPc.y + q.y, wantPc.z + q.z }; };
+    M3 frR = Mul3(gunT, Mul3(handT[1], R(gBoneWr[1]))), frL = Mul3(gunT, Mul3(handT[0], R(gBoneWr[0])));
+    V3 gripP = MirP(handP[1]); M3 gripT = Mul3(Mul3(wantC, MirM(frR)), Trans3(R(gBoneWr[0])));
+    {
+      V3 rg = MApply(gunT, Sub(handP[1], wantPc)), rs = MApply(gunT, Sub(handP[0], wantPc)); float cm = sc > 0.01f ? 1.f / sc : 1.f;
+      V3 f = MApply(wantC, { rs.x > rg.x ? cm : -cm, 0, 0 }); gripP = { gripP.x + f.x, gripP.y + f.y, gripP.z + f.z }; }
+    V3 supP = MirP(handP[0]); M3 supT = Mul3(Mul3(wantC, MirM(frL)), Trans3(R(gBoneWr[1])));
+    if (lOk) {
+      M3 lr = Mul3(ct, gRigLeftR);
+      V3 relR = MApply(gunT, Sub(handP[1], wantPc)); V3 off = MApply(lr, relR);
+      V3 rw{ lc.x + off.x, lc.y + off.y, lc.z + off.z }; M3 freeT = Mul3(Mul3(lr, frR), Trans3(R(gBoneWr[1])));
+      { V3 gp = Sub(rw, supP); float dist = sqrtf(Dot(gp, gp)) * sc; gRigLeftDist = dist; float want = gLeftOnGun > 0.5f ? (dist < 15.f ? 1.f : 0.f) : (dist < 10.f ? 1.f : 0.f); gLeftOnGun += (want - gLeftOnGun) * 0.15f; }
+      if (gLeftOnGun < 0.995f) { float k = gLeftOnGun; supP = { rw.x + (supP.x - rw.x) * k, rw.y + (supP.y - rw.y) * k, rw.z + (supP.z - rw.z) * k }; supT = BlendRot(freeT, supT, k); }
+    } else gLeftOnGun += (1.f - gLeftOnGun) * 0.15f;
+    handP[0] = gripP; handT[0] = gripT; handP[1] = supP; handT[1] = supT;
+  }
+  else if (lOk) {
     M3 lr = Mul3(ct, gRigLeftR);
     M3 gunT = Trans3(wantC);
     M3 fr = Mul3(gunT, Mul3(gunTurn, R(gBoneWr[1])));
@@ -435,7 +455,15 @@ static void EditPoseOnce(uint8_t* comp) {
     }
     MQuat(Mul3(t, rot), a); a[4] = q.x; a[5] = q.y; a[6] = q.z;
   }
-  float curl = (1.f - gLeftOnGun) + gLeftOnGun * animOpen * 2.2f;
+  if (gWeaponLeftL && gFingersOk && gFingersROk) {
+    M3 rwT = Trans3(R(gBoneWr[1])); V3 pw = P(gBoneWr[1]); M3 fl = Mul3(handT[0], R(gBoneWr[0])); V3 pl = handP[0]; const float* K = gHandK;
+    auto Put = [&](int li, int ri) { M3 m = Mul3(rwT, R(ri)); V3 pr = MApply(rwT, Sub(P(ri), pw));
+      m.x.x *= K[0] * K[0]; m.x.y *= K[0] * K[1]; m.x.z *= K[0] * K[2]; m.y.x *= K[1] * K[0]; m.y.y *= K[1] * K[1]; m.y.z *= K[1] * K[2]; m.z.x *= K[2] * K[0]; m.z.y *= K[2] * K[1]; m.z.z *= K[2] * K[2];
+      V3 q = MApply(fl, { pr.x * K[0], pr.y * K[1], pr.z * K[2] }); float* a = (float*)(d + li * 32); MQuat(Mul3(fl, m), a); a[4] = pl.x + q.x; a[5] = pl.y + q.y; a[6] = pl.z + q.z; };
+    for (int j = 0; j < 4; j++) for (int b = 0; b < 4; b++) Put(gBoneFinger[j][b], gBoneFingerR[j][b]);
+    for (int b = 0; b < 3; b++) Put(gBoneThumbs[b], gBoneThumbsR[b]);
+  }
+  float curl = gWeaponLeftL ? 0.f : (1.f - gLeftOnGun) + gLeftOnGun * animOpen * 2.2f;
   if (gFingersOk && curl > 0.005f) {
     auto GP = [&](int i) { float* a = (float*)(d + i * 32); return V3{ a[4], a[5], a[6] }; };
     auto TurnChain = [&](const int* list, int cnt, V3 piv, const M3& rot) { for (int n = 0; n < cnt; n++) { float* a = (float*)(d + list[n] * 32); M3 r = QuatM(a[0], a[1], a[2], a[3]); V3 v = MApply(rot, Sub({ a[4], a[5], a[6] }, piv)); MQuat(Mul3(rot, r), a); a[4] = piv.x + v.x; a[5] = piv.y + v.y; a[6] = piv.z + v.z; } };
@@ -452,16 +480,17 @@ static bool InitRig(uint8_t* mesh) {
   if (oL2W < 0 || oSB < 0 || oMO < 0 || !F.boneNames) { Log("arms: properties missing, arms stay hidden"); return false; }
   struct { uint8_t* data; int num, max; int pad[4]; } arr{}; CallFn(mesh, F.boneNames, &arr);
   gRigBones = arr.num; gRigBone = -1; gRigKind.assign(arr.num, BK_BODY); gBoneNeck = -1; gRigHeadBone.assign(arr.num, 0);
-  { int fingers = 0; std::map<int, int> byName; std::vector<int> names(arr.num), par(arr.num, -1); gBoneSh[0] = gBoneSh[1] = gBoneEl[0] = gBoneEl[1] = gBoneWr[0] = gBoneWr[1] = -1;
+  { int fingers = 0, fingersR = 0; std::map<int, int> byName; std::vector<int> names(arr.num), par(arr.num, -1); gBoneSh[0] = gBoneSh[1] = gBoneEl[0] = gBoneEl[1] = gBoneWr[0] = gBoneWr[1] = -1;
     for (int i = 0; i < arr.num; i++) { int nm[2]; Rd(arr.data + i * 8, nm); names[i] = nm[0]; byName[nm[0]] = i; const char* n = NameStr(nm[0]);
       if (!strcmp(n, "JO_Weapon")) gRigBone = i; if (!strcmp(n, "JO_Neck_A")) gBoneNeck = i; if (!strcmp(n, "JO_head")) gRigHeadBone[i] = 1;
-      { static const char* const fn[4] = { "Fore", "Mid", "Ring", "Pinky" }; for (int j = 0; j < 4; j++) for (int k = 0; k < 4; k++) { char nb[32]; sprintf(nb, "JO_L_%s_%c", fn[j], "ABCD"[k]); if (!strcmp(n, nb)) { gBoneFinger[j][k] = i; fingers++; } } for (int k = 0; k < 3; k++) { char nb[32]; sprintf(nb, "JO_L_Thumb_%c", "ABC"[k]); if (!strcmp(n, nb)) { gBoneThumbs[k] = i; fingers++; } } }
+      { static const char* const fn[4] = { "Fore", "Mid", "Ring", "Pinky" }; for (int j = 0; j < 4; j++) for (int k = 0; k < 4; k++) { char nb[32]; sprintf(nb, "JO_L_%s_%c", fn[j], "ABCD"[k]); if (!strcmp(n, nb)) { gBoneFinger[j][k] = i; fingers++; } } for (int k = 0; k < 3; k++) { char nb[32]; sprintf(nb, "JO_L_Thumb_%c", "ABC"[k]); if (!strcmp(n, nb)) { gBoneThumbs[k] = i; fingers++; } }
+        for (int j = 0; j < 4; j++) for (int k = 0; k < 4; k++) { char nb[32]; sprintf(nb, "JO_R_%s_%c", fn[j], "ABCD"[k]); if (!strcmp(n, nb)) { gBoneFingerR[j][k] = i; fingersR++; } } for (int k = 0; k < 3; k++) { char nb[32]; sprintf(nb, "JO_R_Thumb_%c", "ABC"[k]); if (!strcmp(n, nb)) { gBoneThumbsR[k] = i; fingersR++; } } }
       if (!strcmp(n, "JO_L_WeaponAttach")) gBoneAttachL = i;
       if (!strcmp(n, "JO_L_Mid_A")) gBoneMid[0] = i; if (!strcmp(n, "JO_R_Mid_A")) gBoneMid[1] = i; if (!strcmp(n, "JO_L_Thumb_A")) gBoneThumb[0] = i; if (!strcmp(n, "JO_R_Thumb_A")) gBoneThumb[1] = i;
       if (!strcmp(n, "JO_L_ElbowRoll_A")) gBoneRoll[0][0] = i; if (!strcmp(n, "JO_L_ElbowRoll_B")) gBoneRoll[0][1] = i; if (!strcmp(n, "JO_L_ElbowRoll_C")) gBoneRoll[0][2] = i; if (!strcmp(n, "JO_R_ElbowRoll_A")) gBoneRoll[1][0] = i; if (!strcmp(n, "JO_R_ElbowRoll_B")) gBoneRoll[1][1] = i; if (!strcmp(n, "JO_R_ElbowRoll_C")) gBoneRoll[1][2] = i;
       if (!strcmp(n, "JO_L_shoulder")) gBoneSh[0] = i; if (!strcmp(n, "JO_R_shoulder")) gBoneSh[1] = i; if (!strcmp(n, "JO_L_Elbow")) gBoneEl[0] = i; if (!strcmp(n, "JO_R_Elbow")) gBoneEl[1] = i; if (!strcmp(n, "JO_L_Wrist")) gBoneWr[0] = i; if (!strcmp(n, "JO_R_Wrist")) gBoneWr[1] = i; }
     if (F.boneParent) for (int i = 0; i < arr.num; i++) { struct { int n[2]; int par[2]; int pad[2]; } pq{}; pq.n[0] = names[i]; CallFn(mesh, F.boneParent, &pq); auto it = byName.find(pq.par[0]); if (it != byName.end()) par[i] = it->second; }
-    gFingersOk = fingers == 19; Log("arms: %d of 19 left finger bones", fingers);
+    gFingersOk = fingers == 19; gFingersROk = fingersR == 19; Log("arms: %d of 19 left finger bones, %d of 19 right", fingers, fingersR);
     { int heads = 0; for (int i = 0; i < arr.num; i++) { if (par[i] >= 0 && gRigHeadBone[par[i]]) gRigHeadBone[i] = 1; if (gRigHeadBone[i]) heads++; } Log("arms: %d head bones", heads); }
     int count = 0;
     for (int h = 0; h < 2; h++) { int base = h ? BK_UP1 : BK_UP0;
@@ -516,6 +545,10 @@ static void DriveRig(uint8_t* pawn, const M3& wantR, V3 wantP) {
   }
   { static V3 rel{ 1, 0, 0 }; VrPose hr = S->headRel; V3 hf = ToUE(QRotV(hr, { 0, 0, -1 })); hf.z = 0; hf = Norm(hf); rel = Norm({ rel.x + (hf.x - rel.x) * 0.05f, rel.y + (hf.y - rel.y) * 0.05f, 0 }); gRigFwd = YawBy(rel, Y2R(gBaseYaw)); }
   { V3 ho = PoseOffset(S->headRel, gBaseYaw); gRigHead = { gBaseLoc.x + ho.x, gBaseLoc.y + ho.y, gBaseLoc.z + ho.z }; }
+  { static DWORD at; if (!at || GetTickCount() - at > 2000) { at = GetTickCount() | 1;
+      wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH); wchar_t* sl = wcsrchr(p, L'\\'); char b[256] = {};
+      if (sl) { wcscpy(sl + 1, L"lp3vr-hands.txt"); if (FILE* f = _wfopen(p, L"r")) { size_t n = fread(b, 1, sizeof b - 1, f); b[n] = 0; fclose(f); } }
+      _strlwr(b); bool wl = strstr(b, "weapon=left") != nullptr; if (wl != gWeaponLeftL) Log("arms: weapon held by the %s arm", wl ? "left" : "right"); gWeaponLeftL = wl; } }
   gRigLeftOk = S->ctrlValid[0] != 0; { VrPose la = S->aimRel[0]; V3 lo = PoseOffset(la, gBaseYaw); gRigLeftP = { gBaseLoc.x + lo.x, gBaseLoc.y + lo.y, gBaseLoc.z + lo.z }; gRigLeftR = RotM(PoseRot(la, gBaseYaw)); }
   gRigOn = false; gRigWantR = wantR; gRigWantP = wantP; gRigOn = true;
   if (GetTickCount() - gRigLog > 5000 && Exists(L"lp3vr-test.enable")) { gRigLog = GetTickCount(); Log("arms: %u skeleton moves, reach used left %.2f right %.2f, left hand on the weapon %.2f, %.0f cm from its place | grip bone in weapon frame %.1f %.1f %.1f, remembered %.1f %.1f %.1f", gRigEdits, gRigStretch[0], gRigStretch[1], gLeftOnGun, gRigLeftDist, gDiagGrip.x, gDiagGrip.y, gDiagGrip.z, gGripP.x, gGripP.y, gGripP.z); gRigEdits = 0; }
@@ -871,6 +904,10 @@ static void PlaceHud(bool small) {
   float sc = small ? (gHudRig ? gHudRigScale : (tagging ? 1.f : gHudScale)) : 1.f; bool shift = small && !gHudRig && !tagging;
   int h = (int)(gBigSide * sc), w = (int)(gBigW * sc);
   int r[4] = { (gBigW - w) / 2 + (shift ? (int)(gBigW * gHudShiftX) : (small && gHudInRig ? (int)(gBigW * gHudRigShiftX) : 0)), (gBigSide - h) / 2 + (shift ? (int)(gBigSide * gHudShiftY) : 0), w, h };
+  {
+    bool scoped = small && !gHudRig && !tagging && S && S->ammoMag >= 0 && S->trigger[0] > 0.5f;
+    static bool wasScoped; if (scoped != wasScoped) { wasScoped = scoped; force = true; static int lg; if (lg++ < 6) Log("scope %s: displays %s", scoped ? "up" : "down", scoped ? "hidden" : "back"); }
+    if (scoped) { r[0] = 0; r[1] = 0; r[2] = 1; r[3] = 1; } }
   for (int n = 0; n < gHudN; ) {
     if (Obj(gHud[n].idx) != gHud[n].o) { gHud[n] = gHud[--gHudN]; continue; }
     if (force || gHud[n].fresh) { CallFn(gHud[n].o, gSetViewportFn, r); gHud[n].fresh = false; }

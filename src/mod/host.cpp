@@ -52,6 +52,15 @@ float seg(float2 p, int d) {
   return 0;
 }
 float seg2(float2 p, float2 a, float2 b) { float2 pa = p - a, ba = b - a; return length(pa - ba * saturate(dot(pa, ba) / dot(ba, ba))); }
+float hash21(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+float vnoise(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f);
+  return lerp(lerp(hash21(i), hash21(i + float2(1, 0)), f.x), lerp(hash21(i + float2(0, 1)), hash21(i + float2(1, 1)), f.x), f.y); }
+float fbm(float2 p) { return 0.5 * vnoise(p) + 0.3 * vnoise(p * 2.03 + 17.1) + 0.2 * vnoise(p * 4.1 + 41.7); }
+float scratch(float2 p, float2 c, float R, float a0, float a1, float seed) {
+  float2 d = p - c; float a = atan2(d.y, d.x); if (a < a0 || a > a1) return 0;
+  float u = (a - a0) / (a1 - a0), wob = 0.006 * sin(a * 37 + seed) + 0.003 * sin(a * 91 + seed * 2.1);
+  float dist = abs(length(d) - R - wob), wd = 0.0010 + 0.0018 * sin(u * 3.14159);
+  return sin(u * 3.14159) * smoothstep(0.25, 0.65, vnoise(float2(u * 22, seed))) * (1 - smoothstep(wd * 0.5, wd * 1.6, dist)); }
 float number(float2 q, float x0, int v) {
   float gx = (q.x - x0) / 0.0106; if (gx < 0 || gx >= 3 || q.y < -0.0075 || q.y > 0.0075) return 0;
   int cell = (int)gx; float fx = (gx - cell) * 1.3; if (fx >= 1) return 0;
@@ -149,16 +158,53 @@ float4 ps(V i) : SV_Target {
     return float4(c, 1);
   }
   if (m < 1.5) {
-    float2 tz = t;
+    float2 tz = t, lc = float2(0, 0), tc = float2(0, 0); float lr = 0, sk = 0, zq = 1; bool scope = false;
     if (xh3.x > 0.001 && misc.z > 0.5 && xhair.w > 0.5) {
       float3 dpz = normalize(ptrO.xyz + ptrD.xyz * xhair.x - eyeP.xyz); float3 vl = rot(float4(-eyeQ.xyz, eyeQ.w), dpz);
-      if (vl.z < -0.1) { float2 tc = vl.xy / -vl.z; float2 dt = t - tc; float r = length(dt), R = 0.11 * (0.6 + 0.4 * xh3.x);
-        float z = 1 + (xh3.z - 1) * xh3.x; float edge = 1 - smoothstep(R * 0.85, R, r);
-        tz = lerp(t, tc + dt / z, edge); } }
+      if (vl.z < -0.1) { tc = vl.xy / -vl.z; sk = xh3.x * xh3.x * (3 - 2 * xh3.x); scope = true;
+        lc = float2(0, -1.8 * (1 - sk)); lr = 0.60;
+        zq = 1 + (xh3.z - 1) * sk; if (length(t - lc) < lr) tz = tc + (t - lc) / zq; } }
     float2 uv = float2((tz.x - srcTan.x) / (srcTan.y - srcTan.x), (srcTan.z - tz.y) / (srcTan.z - srcTan.w));
     float3 sc0 = (misc.w < 0.5 || any(uv < 0) || any(uv > 1)) ? float3(0, 0, 0) : lin(sharp(uv, xh4.w > 0 && dot(t, t) > xh4.w * xh4.w));
-    if (misc.z > 0.5) {
-      float3 d0 = normalize(rot(eyeQ, float3(t.x, t.y, -1)));
+    float rS = length(t - lc), wS = max(fwidth(rS), 1e-5) * 1.2;
+    if (scope) {
+      float r = rS, w = wS, rim = lr * 1.22, body = lr * 2.8; float2 dq = (t - lc) / max(r, 1e-5); float lit = saturate(dq.y * 0.5 + 0.5);
+      float3 lens = sc0;
+      if (r < lr) {
+        float ca = 0.010 * (r / lr) * (r / lr); float2 dv = (t - lc) / zq * ca;
+        float2 tR = tz + dv, tB = tz - dv;
+        float2 uR = float2((tR.x - srcTan.x) / (srcTan.y - srcTan.x), (srcTan.z - tR.y) / (srcTan.z - srcTan.w)), uB = float2((tB.x - srcTan.x) / (srcTan.y - srcTan.x), (srcTan.z - tB.y) / (srcTan.z - srcTan.w));
+        if (misc.w > 0.5 && all(uR >= 0) && all(uR <= 1)) lens.r = lin(tex.SampleLevel(smp, uR, 0).rgb).r;
+        if (misc.w > 0.5 && all(uB >= 0) && all(uB <= 1)) lens.b = lin(tex.SampleLevel(smp, uB, 0).rgb).b;
+      }
+      lens *= (1 - 0.75 * smoothstep(lr * 0.62, lr, r)) * float3(0.95, 1.0, 1.05);
+      float2 pq = (t - lc) / lr;
+      lens += 0.030 * saturate(1 - length(pq - float2(-0.45, 0.45)) * 2.5);
+      { float ang = atan2(pq.y, pq.x); lens += 0.07 * smoothstep(0.80, 0.93, r / lr) * (1 - smoothstep(0.93, 0.99, r / lr)) * saturate(cos(ang - 2.2) * 1.6 - 0.6); }
+      { float s = 0.018 * scratch(pq, float2(-1.8, -1.2), 2.3, 0.45, 0.80, 3.1) + 0.012 * scratch(pq, float2(2.0, 1.6), 2.2, -2.62, -2.35, 7.7) + 0.015 * scratch(pq, float2(0.3, -2.6), 2.2, 1.50, 1.95, 12.9)
+          + 0.007 * scratch(pq, float2(-0.4, 2.9), 2.6, -1.75, -1.45, 21.3);
+        lens += s; }
+      { float2 g = pq * 7; float2 cl = floor(g); float h = hash21(cl + 5.3);
+        if (h > 0.94) { float2 cc = cl + 0.3 + 0.4 * float2(hash21(cl + 1.7), hash21(cl + 9.1)); float dd = length(g - cc); lens += 0.012 * (1 - smoothstep(0.02, 0.06 + 0.06 * hash21(cl + 3.3), dd)); } }
+      lens += 0.06 * (1 - smoothstep(0, w * 2, abs(r - lr * 0.99)));
+      const float3 gun = float3(0.040, 0.044, 0.050);
+      float rr = r / lr;
+      float grain = fbm(float2(rr * 140.0 + dq.x * 2.0, dq.y * 2.0)),   wear = fbm(pq * 9.0 + 3.7), chip = smoothstep(0.66, 0.72, wear) * smoothstep(0.4, 0.6, fbm(pq * 31.0));
+      float3 eyepiece = gun * (0.55 + 1.5 * lit) * (0.75 + 0.5 * grain) * (0.85 + 0.3 * fbm(pq * 4.0));
+      eyepiece = lerp(eyepiece, float3(0.10, 0.10, 0.105) * (0.6 + 0.9 * lit), chip * 0.8);
+      eyepiece *= 1 - 0.65 * (1 - smoothstep(0, w * 2.5, abs(rr - 1.09) * lr)) - 0.5 * (1 - smoothstep(0, w * 2.5, abs(rr - 1.17) * lr));
+      eyepiece += 0.012 * lit * (1 - smoothstep(0, w * 2, abs(rr - 1.025) * lr));
+      eyepiece *= 1 - 0.6 * smoothstep(1.17, 1.22, rr);
+      float3 tube = float3(0, 0, 0);
+      float3 outside = sc0 * (1 - sk);
+      float3 o = lerp(outside, tube, 1 - smoothstep(body - lr * 0.25, body + lr * 0.25, r));
+      o = lerp(o, eyepiece, 1 - smoothstep(rim - w, rim + w, r));
+      o = lerp(o, lens, 1 - smoothstep(lr - w, lr + w, r));
+      sc0 = lerp(sc0, o, saturate(xh3.x * 4));
+    }
+    if (misc.z > 0.5 && !(scope && sk > 0.3 && rS > lr)) {
+      float2 tq = scope ? t + (tc - lc) * sk : t;
+      float3 d0 = normalize(rot(eyeQ, float3(tq.x, tq.y, -1)));
       if (xhair.w > 0.5) {
         float3 dp = normalize(ptrO.xyz + ptrD.xyz * xhair.x - eyeP.xyz);
         float cd = dot(d0, dp);
@@ -871,10 +917,10 @@ static void DrawEye(int e, const XrView& v, const XrPosef& rightAim, bool rightV
   cb.xhair[3] = (mode == MODE_STEREO && S->ammoMag >= 0) ? 1.f : 0.f;
   {
     static double tPrev; static float aimK; static int cap = 0, lastMag = -1; double tn = (double)GetTickCount64(); float dts = tPrev ? (float)((tn - tPrev) / 1000.0) : 0.f; tPrev = tn; if (dts > 0.1f) dts = 0.1f;
-    float want = (mode == MODE_STEREO && S->ammoMag >= 0 && S->trigger[0] > 0.5f) ? 1.f : 0.f; aimK += (want - aimK) * (dts / 0.15f > 1.f ? 1.f : dts / 0.15f);
+    float want = (mode == MODE_STEREO && S->ammoMag >= 0 && S->trigger[0] > 0.5f) ? 1.f : 0.f; aimK += want > 0.5f ? dts / 0.35f : -dts / 0.2f; if (aimK < 0.f) aimK = 0.f; if (aimK > 1.f) aimK = 1.f;
     static float kick; int mag = S->ammoMag; if (mag >= 0) { if (lastMag < 0 || mag > lastMag) cap = mag; else if (mag < lastMag) kick = 1.f; lastMag = mag; }
     kick -= dts / 0.18f; if (kick < 0.f) kick = 0.f;
-    cb.xh3[0] = aimK; cb.xh3[1] = (GetTickCount64() / 250) % 2 ? 1.f : 0.f; cb.xh3[2] = 1.5f; cb.xh3[3] = (mag > 0 && cap > 0 && mag * 5 <= cap) ? 1.f : 0.f; cb.xh4[0] = cap > 0 && mag >= 0 ? (float)mag / cap : 0.f; cb.xh4[1] = kick * kick; }
+    cb.xh3[0] = aimK; cb.xh3[1] = (GetTickCount64() / 250) % 2 ? 1.f : 0.f; cb.xh3[2] = 2.0f; cb.xh3[3] = (mag > 0 && cap > 0 && mag * 5 <= cap) ? 1.f : 0.f; cb.xh4[0] = cap > 0 && mag >= 0 ? (float)mag / cap : 0.f; cb.xh4[1] = kick * kick; }
   {
     static uint32_t lastMode = MODE_SCREEN; static ULONGLONG switchAt; ULONGLONG tn = GetTickCount64();
     if (mode != lastMode) { if ((mode == MODE_STEREO || mode == MODE_SCREEN) && (lastMode == MODE_STEREO || lastMode == MODE_SCREEN)) switchAt = tn; lastMode = mode; }
@@ -910,6 +956,17 @@ static void DrawEye(int e, const XrView& v, const XrPosef& rightAim, bool rightV
   XrSwapchainImageReleaseInfo ri{ XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
   xrReleaseSwapchainImage(sc[e], &ri);
 }
+
+static bool gWeaponLeft, gSticksSwap;
+static void HandsLoad() {
+  static DWORD at; DWORD now = GetTickCount(); if (at && now - at < 2000) return; at = now | 1;
+  wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH); wchar_t* sl = wcsrchr(p, L'\\'); if (!sl) return; wcscpy(sl + 1, L"lp3vr-hands.txt");
+  char b[256] = {}; if (FILE* f = _wfopen(p, L"r")) { size_t n = fread(b, 1, sizeof b - 1, f); b[n] = 0; fclose(f); }
+  _strlwr(b); bool wl = strstr(b, "weapon=left") != nullptr, ss = strstr(b, "sticks=swap") != nullptr;
+  static bool told; if (!told || wl != gWeaponLeft || ss != gSticksSwap) { told = true; Log("hands: weapon in the %s hand, sticks and buttons %s", wl ? "left" : "right", ss ? "swapped" : "as usual"); }
+  gWeaponLeft = wl; gSticksSwap = ss;
+}
+static uint32_t SwapBits(uint32_t b, uint32_t x, uint32_t y) { bool bx = (b & x) != 0, by = (b & y) != 0; b &= ~(x | y); if (bx) b |= y; if (by) b |= x; return b; }
 
 static bool FrameLoop() {
   XrFrameWaitInfo fw{ XR_TYPE_FRAME_WAIT_INFO }; XrFrameState fs{ XR_TYPE_FRAME_STATE };
@@ -948,7 +1005,7 @@ static bool FrameLoop() {
       XrActionStateGetInfo g{ XR_TYPE_ACTION_STATE_GET_INFO }; g.action = aStick; g.subactionPath = hand[h];
       XrActionStateVector2f sv{ XR_TYPE_ACTION_STATE_VECTOR2F }; xrGetActionStateVector2f(sess, &g, &sv);
       if (sv.isActive) { stick[h][0] = sv.currentState.x; stick[h][1] = sv.currentState.y; }
-      float amp = S->rumble[h]; if (amp > 1.f) amp = 1.f;
+      float amp = S->rumble[gWeaponLeft ? 1 - h : h]; if (amp > 1.f) amp = 1.f;
       static float sentAmp[2]; static double sentAt[2]; double tnow = HNow();
       XrHapticActionInfo hi{ XR_TYPE_HAPTIC_ACTION_INFO }; hi.action = aHaptic; hi.subactionPath = hand[h];
       if (amp > 0.01f) {
@@ -958,6 +1015,9 @@ static bool FrameLoop() {
       } else if (sentAmp[h] > 0.f) { xrStopHapticFeedback(sess, &hi); sentAmp[h] = 0.f; }
     }
   }
+  HandsLoad();
+  if (gWeaponLeft) { std::swap(aim[0], aim[1]); std::swap(grip[0], grip[1]); std::swap(valid[0], valid[1]); std::swap(trig[0], trig[1]); std::swap(sqz[0], sqz[1]); }
+  if (gSticksSwap) { std::swap(stick[0][0], stick[1][0]); std::swap(stick[0][1], stick[1][1]); btn = SwapBits(SwapBits(SwapBits(btn, BTN_LSTICK, BTN_RSTICK), BTN_A, BTN_X), BTN_B, BTN_Y); }
   { int sw = SyncToggle(btn);
     if (sw && focused) { XrHapticActionInfo hi{ XR_TYPE_HAPTIC_ACTION_INFO }; hi.action = aHaptic; hi.subactionPath = hand[0];
       XrHapticVibration hv{ XR_TYPE_HAPTIC_VIBRATION }; hv.amplitude = 0.8f; hv.duration = sw == 1 ? 300000000 : 60000000; hv.frequency = XR_FREQUENCY_UNSPECIFIED;

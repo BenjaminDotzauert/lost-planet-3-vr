@@ -22,9 +22,15 @@ static bool gEn = true;
 static const wchar_t* T(const wchar_t* de, const wchar_t* en) { return gEn ? en : de; }
 static void LoadLang() { wchar_t v[8] = {}; DWORD sz = sizeof v; if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\LP3VR", L"InstallerLanguage", RRF_RT_REG_SZ, nullptr, v, &sz) == ERROR_SUCCESS) gEn = _wcsicmp(v, L"de") != 0; }
 static void SaveLang() { HKEY k; if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\LP3VR", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS) { const wchar_t* v = gEn ? L"en" : L"de"; RegSetValueExW(k, L"InstallerLanguage", 0, REG_SZ, (const BYTE*)v, (DWORD)((wcslen(v) + 1) * sizeof(wchar_t))); RegCloseKey(k); } }
-static HWND gWnd, gStatus, gPath, gInstall, gRemove, gStart, gRes, gResText, gBrowse, gClose, gNote, gScheme2, gLogs, gLang, gAuto; static bool gResAuto; static HBRUSH gResBrush;
+static HWND gWnd, gStatus, gPath, gInstall, gRemove, gStart, gRes, gResText, gBrowse, gClose, gNote, gScheme2, gLogs, gLang, gAuto, gHand, gSticks; static bool gResAuto, gWeaponLeft, gSticksSwap; static HBRUSH gResBrush;
 static int ReadRes(const std::wstring& game) { int v = 0; char b[16] = {}; if (FILE* f = _wfopen((game + L"\\Binaries\\Win32\\lp3vr-resolution.txt").c_str(), L"r")) { if (fgets(b, sizeof b, f)) { if (!_strnicmp(b, "auto", 4)) v = -1; else v = atoi(b); } fclose(f); } return v == -1 ? -1 : v >= 80 && v <= 200 ? v : 120; }
 static void WriteRes(const std::wstring& game, int v) { if (FILE* f = _wfopen((game + L"\\Binaries\\Win32\\lp3vr-resolution.txt").c_str(), L"w")) { if (v < 0) fprintf(f, "auto\n"); else fprintf(f, "%d\n", v); fclose(f); } }
+static void ReadHands(const std::wstring& game) { char b[256] = {}; if (FILE* f = _wfopen((game + L"\\Binaries\\Win32\\lp3vr-hands.txt").c_str(), L"r")) { size_t n = fread(b, 1, sizeof b - 1, f); b[n] = 0; fclose(f); } _strlwr(b); gWeaponLeft = strstr(b, "weapon=left") != nullptr; gSticksSwap = strstr(b, "sticks=swap") != nullptr; }
+static void WriteHands(const std::wstring& game) { std::wstring p = game + L"\\Binaries\\Win32\\lp3vr-hands.txt"; if (!gWeaponLeft && !gSticksSwap) { DeleteFileW(p.c_str()); return; } if (FILE* f = _wfopen(p.c_str(), L"w")) { fprintf(f, "weapon=%s\nsticks=%s\n", gWeaponLeft ? "left" : "right", gSticksSwap ? "swap" : "normal"); fclose(f); } }
+static void ShowHands() {
+  SetWindowTextW(gHand, gWeaponLeft ? T(L"Waffe: linke Hand", L"Weapon: left hand") : T(L"Waffe: rechte Hand", L"Weapon: right hand"));
+  SetWindowTextW(gSticks, gSticksSwap ? T(L"Sticks + Tasten: getauscht", L"Sticks + buttons: swapped") : T(L"Sticks + Tasten: normal", L"Sticks + buttons: normal"));
+  InvalidateRect(gHand, nullptr, TRUE); InvalidateRect(gSticks, nullptr, TRUE); }
 static void ShowRes(int v) { wchar_t b[64]; if (v < 0) swprintf(b, 64, L"%s", T(L"Auflösung: Auto", L"Resolution: auto")); else swprintf(b, 64, T(L"Auflösung: %d %%", L"Resolution: %d %%"), v); SetWindowTextW(gResText, b); }
 
 static std::wstring Bin(const std::wstring& game) { return game + L"\\Binaries\\Win32\\"; }
@@ -160,7 +166,7 @@ static bool RemoveMod(const std::wstring& game, std::wstring& msg) {
   auto del = [&](const std::wstring& p) { if (Exists(p) && !DeleteFileW(p.c_str())) { err = GetLastError(); ok = false; } };
   if (ours) del(d3d);
   del(b + L"lp3vr-host.exe"); del(b + L"openxr_loader.dll");
-  DeleteFileW((b + L"lp3vr-resolution.txt").c_str()); DeleteFileW((b + L"lp3vr-texturepool.txt").c_str()); DeleteFileW((b + L"lp3vr-sharpen.txt").c_str());
+  DeleteFileW((b + L"lp3vr-resolution.txt").c_str()); DeleteFileW((b + L"lp3vr-hands.txt").c_str()); DeleteFileW((b + L"lp3vr-texturepool.txt").c_str()); DeleteFileW((b + L"lp3vr-sharpen.txt").c_str());
   if (Exists(bak) && !Exists(d3d)) { if (!MoveFileW(bak.c_str(), d3d.c_str())) { err = GetLastError(); ok = false; } }
   RestoreSettingsLeftOver();
   msg = ok ? std::wstring(T(L"Die VR-Mod ist entfernt. Das Spiel startet wieder normal.", L"The VR mod is removed. The game starts normally again.")) : T(L"Nicht alles konnte entfernt werden. ", L"Not everything could be removed. ") + ErrText(err);
@@ -215,7 +221,7 @@ static bool CollectLogs(std::wstring& zipOut, std::wstring& msg) {
   static const wchar_t* const kPatterns[] = { L"*.log", L"*.dmp", L"*.txt" };
   for (auto pat : kPatterns) { WIN32_FIND_DATAW fd; HANDLE f = FindFirstFileW((dir + pat).c_str(), &fd); if (f == INVALID_HANDLE_VALUE) continue;
     do { if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.nFileSizeHigh == 0 && fd.nFileSizeLow < 200u * 1024 * 1024) add(fd.cFileName); } while (FindNextFileW(f, &fd)); FindClose(f); }
-  { std::string info = "installer=0.9.5\r\ngame=" ; { std::wstring g = gGame; size_t u = g.find(L"\\Users\\"); if (u == std::wstring::npos) u = g.find(L"\\users\\"); if (u != std::wstring::npos) { size_t s = u + 7, e = g.find(L'\\', s); g.replace(s, (e == std::wstring::npos ? g.size() : e) - s, L"<user>"); }
+  { std::string info = "installer=0.9.6\r\ngame=" ; { std::wstring g = gGame; size_t u = g.find(L"\\Users\\"); if (u == std::wstring::npos) u = g.find(L"\\users\\"); if (u != std::wstring::npos) { size_t s = u + 7, e = g.find(L'\\', s); g.replace(s, (e == std::wstring::npos ? g.size() : e) - s, L"<user>"); }
     for (wchar_t c : g) info += (c < 128 ? (char)c : '_'); }
     info += "\r\nstate=" + std::to_string((int)GetState(gGame)) + "\r\n";
     for (auto& x : ForeignGraphicsFiles(gGame)) { info += "foreign="; for (wchar_t c : x) info += (c < 128 ? (char)c : '_'); info += "\r\n"; }
@@ -272,7 +278,7 @@ static void DrawButton(const DRAWITEMSTRUCT* di) {
   HDC mem = CreateCompatibleDC(dc); HBITMAP buf = CreateCompatibleBitmap(dc, w, h); HGDIOBJ oldB = SelectObject(mem, buf);
   { RECT pr; GetWindowRect(di->hwndItem, &pr); MapWindowPoints(nullptr, GetParent(di->hwndItem), (POINT*)&pr, 2);
     HDC bg = CreateCompatibleDC(dc); HGDIOBJ ob = SelectObject(bg, gBg); BitBlt(mem, 0, 0, w, h, bg, pr.left, pr.top, SRCCOPY); SelectObject(bg, ob); DeleteDC(bg); }
-  bool dis = di->itemState & ODS_DISABLED, down = (di->itemState & ODS_SELECTED) || (di->hwndItem == gAuto && gResAuto), focus = di->itemState & ODS_FOCUS;
+  bool dis = di->itemState & ODS_DISABLED, down = (di->itemState & ODS_SELECTED) || (di->hwndItem == gAuto && gResAuto) || (di->hwndItem == gHand && gWeaponLeft) || (di->hwndItem == gSticks && gSticksSwap), focus = di->itemState & ODS_FOCUS;
   { Gdiplus::Graphics g(mem); g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     Gdiplus::GraphicsPath p; float rr = h * 0.22f, x0 = 0.5f, y0 = 0.5f, x1 = w - 1.5f, y1 = h - 1.5f;
     p.AddArc(x0, y0, rr * 2, rr * 2, 180, 90); p.AddArc(x1 - rr * 2, y0, rr * 2, rr * 2, 270, 90); p.AddArc(x1 - rr * 2, y1 - rr * 2, rr * 2, rr * 2, 0, 90); p.AddArc(x0, y1 - rr * 2, rr * 2, rr * 2, 90, 90); p.CloseFigure();
@@ -319,6 +325,7 @@ static void Refresh() {
   EnableWindow(gRemove, s == Installed || s == OlderVersion);
   EnableWindow(gStart, s != NoGame);
   { int v = ReadRes(gGame); gResAuto = v < 0; EnableWindow(gRes, s != NoGame && !gResAuto); EnableWindow(gAuto, s != NoGame); if (!gResAuto) SendMessageW(gRes, TBM_SETPOS, TRUE, std::clamp(v, 100, 200)); ShowRes(v); InvalidateRect(gAuto, nullptr, TRUE); }
+  ReadHands(gGame); EnableWindow(gHand, s != NoGame); EnableWindow(gSticks, s != NoGame); ShowHands();
   if (gBg) RedrawWindow(gWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 static void Browse() {
@@ -330,7 +337,7 @@ static void Browse() {
   if (IsGameDir(path)) { gGame = path; Refresh(); }
   else MessageBoxW(gWnd, T(L"In diesem Ordner liegt Lost Planet 3 nicht. Gesucht wird Binaries\\Win32\\LostPlanetGame.exe.", L"Lost Planet 3 is not in this folder. Looking for Binaries\\Win32\\LostPlanetGame.exe."), L"Lost Planet 3 VR", MB_ICONWARNING);
 }
-enum { ID_INSTALL = 1, ID_REMOVE, ID_START, ID_BROWSE, ID_CLOSE, ID_SCHEME, ID_LOGS, ID_LANG, ID_AUTO };
+enum { ID_INSTALL = 1, ID_REMOVE, ID_START, ID_BROWSE, ID_CLOSE, ID_SCHEME, ID_LOGS, ID_LANG, ID_AUTO, ID_HAND, ID_STICKS };
 static void ApplyLang() {
   SetWindowTextW(gBrowse, T(L"Ordner wählen", L"Choose folder"));
   SetWindowTextW(gInstall, T(L"Installieren", L"Install"));
@@ -357,6 +364,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (ok) { std::wstring arg = L"/select,\"" + zip + L"\""; ShellExecuteW(h, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL); } break; }
       case ID_CLOSE: DestroyWindow(h); break;
       case ID_AUTO: gResAuto = !gResAuto; WriteRes(gGame, gResAuto ? -1 : (int)SendMessageW(gRes, TBM_GETPOS, 0, 0)); Refresh(); break;
+      case ID_HAND: gWeaponLeft = !gWeaponLeft; WriteHands(gGame); Refresh(); break;
+      case ID_STICKS: gSticksSwap = !gSticksSwap; WriteHands(gGame); Refresh(); break;
       case ID_LANG: gEn = !gEn; SaveLang(); if (gSchemeWnd) DestroyWindow(gSchemeWnd); delete gScheme; gScheme = nullptr; ApplyLang(); break;
     }
     return 0;
@@ -394,8 +403,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
   WNDCLASSW wc{}; wc.lpfnWndProc = WndProc; wc.hInstance = inst; wc.lpszClassName = L"LP3VRInstaller"; wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW); wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
   RegisterClassW(&wc);
   int dpi = GetDpiForSystem(); auto S = [dpi](int v) { return MulDiv(v, dpi, 96); };
-  MakeBackground(S(560), S(340)); if (gBg) gResBrush = CreatePatternBrush(gBg); gEditBrush = CreateSolidBrush(gBg ? RGB(12, 30, 38) : RGB(255, 255, 255));
-  RECT rc{ 0, 0, S(560), S(340) }; DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX; AdjustWindowRect(&rc, style, FALSE);
+  MakeBackground(S(560), S(384)); if (gBg) gResBrush = CreatePatternBrush(gBg); gEditBrush = CreateSolidBrush(gBg ? RGB(12, 30, 38) : RGB(255, 255, 255));
+  RECT rc{ 0, 0, S(560), S(384) }; DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX; AdjustWindowRect(&rc, style, FALSE);
   gWnd = CreateWindowW(wc.lpszClassName, L"Lost Planet 3 VR", style, CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top, nullptr, nullptr, inst, nullptr);
   HFONT font = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
   gBtnFont = font;
@@ -420,6 +429,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
   gResText = Make(L"STATIC", L"", 0, 20, 296, 150, 26, 0, font);
   gRes = Make(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_AUTOTICKS | TBS_BOTTOM, 170, 292, 284, 32, 0, font);
   gAuto = Make(L"BUTTON", L"Auto", WS_TABSTOP, 462, 292, 78, 30, ID_AUTO, font);
+  gHand = Make(L"BUTTON", L"", WS_TABSTOP, 20, 338, 256, 30, ID_HAND, font);
+  gSticks = Make(L"BUTTON", L"", WS_TABSTOP, 284, 338, 256, 30, ID_STICKS, font);
   SendMessageW(gRes, TBM_SETRANGE, TRUE, MAKELPARAM(100, 200)); SendMessageW(gRes, TBM_SETTICFREQ, 10, 0); SendMessageW(gRes, TBM_SETLINESIZE, 0, 5); SendMessageW(gRes, TBM_SETPAGESIZE, 0, 5);
   ApplyLang();
   ShowWindow(gWnd, show);
