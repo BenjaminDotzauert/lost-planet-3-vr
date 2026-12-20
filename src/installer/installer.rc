@@ -16,9 +16,9 @@ BEGIN
     BLOCK "040704B0"
     BEGIN
       VALUE "FileDescription", "Lost Planet 3 VR installer"
-      VALUE "FileVersion", "0.9.6"
+      VALUE "FileVersion", "0.9.6.1"
       VALUE "ProductName", "Lost Planet 3 VR"
-      VALUE "ProductVersion", "0.9.6"
+      VALUE "ProductVersion", "0.9.6.1"
       VALUE "OriginalFilename", "LP3VR-Installer.exe"
     END
   END

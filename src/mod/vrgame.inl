@@ -1722,7 +1722,13 @@ static bool InstallEngineHooks() {
   if (uint8_t* cp = FindByPath("BoolProperty", "Engine.PlayerController.bCinematicMode")) {
     for (int k = oPropOff + 4; k < oPropOff + 0x20; k += 4) { uint32_t v = 0; Rd(cp + k, v); if (v && !(v & (v - 1))) { cinMask = v; Log("bCinematicMode mask 0x%x at +0x%x", v, k); break; } }
   }
-  if (!F.view || !F.postN || oPawn < 0 || oLoc < 0) { Log("missing essentials: staying on the floating screen"); return false; }
+  for (int t = 0; t < 10 && (oPawn < 0 || oLoc < 0); t++) {
+    Sleep(300);
+    if (oPawn < 0) oPawn = PropOff("ObjectProperty", "Engine.Controller.Pawn");
+    if (oLoc < 0) oLoc = PropOff("StructProperty", "Engine.Actor.Location");
+  }
+  if (oPawn < 0 && oLoc == 0x54 && oWeap == 0x408 && oCam == 0x398) { oPawn = 0x20c; Log("Controller.Pawn not found by name: offset 0x20c of this game build used"); }
+  if (!F.view || !F.postN || oPawn < 0 || oLoc < 0) { Log("missing essentials (view %d, frame markers %d, pawn 0x%x, location 0x%x): staying on the floating screen", F.view != nullptr, F.postN, oPawn, oLoc); return false; }
 
   oFunc = -1;
   for (int k = 0x60; k <= 0xD0; k += 4) {
